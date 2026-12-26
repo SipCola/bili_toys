@@ -23,11 +23,11 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 ## 项目记忆与提交
 
-在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。提交后可从脚本输出读取各项 ID。
+在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。
 
 完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" --files "具体文件1" "具体文件2"`。文件相对项目目录，`--files` 放最后，不传目录。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
 
-脚本先提交指定文件，再单独提交记忆。记忆保留最新 5 条，每条有唯一 `id`、`agent_id`、`task_id`、业务提交号和结果。不要手动编辑或压缩。若记忆写入失败，先执行 `.\agent_commit.cmd --no-pause --recover`，避免重复业务提交。锁忙时等其他 Agent 完成后重试。向用户报告两个提交号、实际验证结果和未完成事项。
+提交成功后报告脚本返回的编号，每个项目从 `ID=1` 开始，之后依次为 2、3、4。失败时按脚本提示处理。
 
 ## 识别与断点续处理
 
