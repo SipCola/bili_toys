@@ -25,23 +25,36 @@ func _ready():
 	save.load(SAVE)
 	state = save.get_value("game","current",{})
 	menu = "home" if not state.is_empty() else "start"
-	var bg = ColorRect.new()
-	bg.color = PAPER
-	bg.size = size
-	add_child(bg)
 	art.texture = preload("res://jiahao.svg")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.size = Vector2(600,720)
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(art)
-	keepsake.position = Vector2(270,435)
-	keepsake.size = Vector2(300,250)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade := GradientTexture2D.new()
+	fade.gradient = Gradient.new()
+	fade.gradient.offsets = PackedFloat32Array([0.0,0.34,0.49,0.77,1.0])
+	fade.gradient.colors = PackedColorArray([Color.TRANSPARENT,Color.TRANSPARENT,Color("121328bd"),Color("101125ef"),Color("101125fa")])
+	fade.fill_to = Vector2.DOWN
+	fade.height = 1024
+	var shade := TextureRect.new()
+	shade.texture = fade
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	keepsake.position = Vector2(474,438)
+	keepsake.size = Vector2(216,180)
 	keepsake.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	keepsake.pivot_offset = keepsake.size/2
 	keepsake.rotation_degrees = -9
 	add_child(keepsake)
-	box.position = Vector2(640,30)
-	box.add_theme_constant_override("separation",12)
+	box.add_theme_constant_override("separation",14)
 	add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.offset_left = 36
+	box.offset_right = -36
+	box.offset_bottom = -42
+	box.offset_top = 42
 	render()
 
 func persist():
@@ -53,8 +66,10 @@ func label(value:String, pixels:int, color:Color=INK):
 	line.text = value
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_font_override("font",font)
-	line.add_theme_font_size_override("font_size",pixels)
-	line.add_theme_color_override("font_color",color)
+	line.add_theme_font_size_override("font_size",pixels+6)
+	line.add_theme_color_override("font_color",GOLD if color==TEAL else PAPER)
+	line.add_theme_color_override("font_shadow_color",Color("090a20cc"))
+	line.add_theme_constant_override("shadow_offset_y",3)
 	box.add_child(line)
 	return line
 
@@ -62,16 +77,21 @@ func button(value:String, action:Callable, color:Color=INK, pixels:int=21):
 	var b = Button.new()
 	b.text = value
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.add_theme_color_override("font_disabled_color",INK)
-	b.custom_minimum_size.y = 52
+	b.add_theme_color_override("font_disabled_color",Color("#c4c5d3"))
+	b.custom_minimum_size.y = 76
 	b.add_theme_font_override("font",font)
-	b.add_theme_font_size_override("font_size",pixels)
+	b.add_theme_font_size_override("font_size",pixels+7)
 	for mode in ["normal","hover","pressed","focus","disabled"]:
 		var style = StyleBoxFlat.new()
 		style.bg_color = color if mode=="normal" else color.lightened(0.14)
+		if color==INK:
+			style.bg_color.a = 0.82
+			style.set_border_width_all(2)
+			style.border_color = Color("ffffff60")
 		if mode=="disabled":
-			style.bg_color = Color("#eae1cb")
-		style.set_corner_radius_all(13)
+			style.bg_color = Color("#28283bbe")
+		style.set_corner_radius_all(20)
+		style.set_content_margin_all(10)
 		b.add_theme_stylebox_override(mode,style)
 		b.add_theme_color_override("font_"+mode+"_color",INK if color==GOLD else Color.WHITE)
 	b.pressed.connect(action)
@@ -80,7 +100,7 @@ func button(value:String, action:Callable, color:Color=INK, pixels:int=21):
 
 func space():
 	var gap = Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.custom_minimum_size.y = 4
 	box.add_child(gap)
 
 func show_menu(page:String):
@@ -92,7 +112,6 @@ func render():
 	for node in box.get_children():
 		box.remove_child(node)
 		node.queue_free()
-	box.size = Vector2(600,660)
 	art.modulate = Color.WHITE
 	if save_failed:
 		label("存档失败，请检查本地存储空间",16)
@@ -120,8 +139,8 @@ func render():
 			for i in range(10):
 				var title = data.end[i].title if i in unlocked else "未解锁"
 				var kind = "约定" if i>=5 else "告白"
-				var b = button(kind+"  /  "+ROLES[i%5]+"   "+title,review.bind(i),TEAL if i>=5 else INK,18)
-				b.custom_minimum_size.y = 40
+				var b = button(kind+"  /  "+ROLES[i%5]+"   "+title,review.bind(i),TEAL if i>=5 else INK,16)
+				b.custom_minimum_size.y = 56
 				b.disabled = i not in unlocked
 			button("返回标题",show_menu.bind("home"),GOLD)
 		"review":
@@ -266,7 +285,7 @@ func play():
 	label("第%d幕    /    "%(act+1)+ACTS[act],23,TEAL)
 	if state.stage!="ending":
 		var item = "" if state.item<0 else "     ·     信物  "+data.special[0][state.item][3]
-		button(ROLES[role]+"   ⇄   切换身份"+item,show_menu.bind("cards"),TEAL,18)
+		button(ROLES[role]+"   ·   切换身份"+item,show_menu.bind("cards"),TEAL,18)
 	space()
 	if not state.queue.is_empty():
 		var parts = state.queue[0].split("　",true,1)

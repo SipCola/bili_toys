@@ -13,7 +13,10 @@ func _initialize():
 func run():
 	var game=Trial.new()
 	root.add_child(game)
+	game.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game.save=ConfigFile.new()
+	game.show_menu("start")
+	await check_layout(game)
 	for i in range(5):
 		for mode in range(4):
 			game.menu="start"
@@ -22,6 +25,7 @@ func run():
 			game.choose(mode%3)
 			game.advance(true)
 			game.advance(true)
+			await check_layout(game)
 			game.choose(mode)
 			game.advance(true)
 			game.advance(true)
@@ -42,7 +46,8 @@ func run():
 			assert(game.state.stage=="result")
 			await process_frame
 			await process_frame
-			assert(game.box.size.y<700)
+			assert(game.box.get_child(0).global_position.y > 420)
+			assert(game.box.get_global_rect().end.y <= game.size.y)
 			game.rewind(4)
 			game.rewind(1)
 			assert(game.state.item==-1)
@@ -79,3 +84,11 @@ func run():
 	assert(game.state.final==6)
 	print("Mixed route OK")
 	quit()
+
+func check_layout(game):
+	await process_frame
+	await process_frame
+	assert(game.box.get_child(0).global_position.y > 450)
+	for child in game.box.get_children():
+		var bounds = child.get_global_rect()
+		assert(bounds.end.y <= game.size.y and bounds.end.x <= game.size.x)
