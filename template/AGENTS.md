@@ -2,7 +2,7 @@
 
 ## 日常开发
 
-1. 在本目录运行 `.\agent_commit.cmd --no-pause --start`，查看项目记忆和已有改动。
+1. 直接读取本目录的 `agent_mem.md`，了解最近进展。
    同一文件的并发修改需先协调或使用独立 worktree，文件列表不能区分文件内不同 Agent 的修改。
 2. 游戏代码、场景和游戏内使用的美术、音效放在 `project/`。
 3. 修改游戏后按需运行和验证，检查日志。公共引擎为 `..\godot\Godot_console.exe`，编辑器为 `..\godot\Godot.exe`，均用 `--path .\project` 指定工程。
@@ -20,5 +20,5 @@
 ## 提交与反馈
 
 1. 修改完成后核对 `git status --short -- .` 和指定文件的差异，仅列出当前 Agent 负责的具体文件。文件有混合改动时先协调，不提交其他 Agent 的内容。
-2. 运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" --files "project/main.gd" "其他文件"`。文件相对本目录，包含新增和删除项，不接受目录；`--files` 必须放最后。不要手动编辑 `agent_mem.md`。
+2. 运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" "project/main.gd" "其他文件"`。文件相对本目录，包含新增和删除项，不接受目录。不要手动编辑 `agent_mem.md`。
 3. 成功时报告脚本返回的 `ID`。失败时按提示处理。

@@ -68,9 +68,10 @@ try {
     for($i=0;$i -lt $args.Count;$i++) {
         $key=$args[$i]
         if($key -in '--no-pause','--start','--recover') {$options[$key]=$true;continue}
+        if (!$key.StartsWith('--')) { $files=@($args | Select-Object -Skip $i);break }
         if($key -eq '--files') {$files=@($args | Select-Object -Skip ($i+1));break}
         if($key -notin '--message' -or $i+1 -ge $args.Count) {
-            throw '用法：agent_commit.cmd --no-pause --message "改动和结果" --files "文件1" "文件2"；查看用 --start，恢复用 --recover。'
+            throw '用法：agent_commit.cmd --no-pause --message "改动和结果" "文件1" "文件2"；查看用 --start，恢复用 --recover。'
         }
         $i++
         if($options.ContainsKey($key)){throw "重复参数 $key"}
@@ -105,7 +106,7 @@ try {
     if(Test-Path -LiteralPath $pending){throw '请先执行 --recover，避免重复提交。'}
     $message=[string]$options['--message']
     if(!$message.Trim() -or $message -match '[\r\n]'){throw '请提供单行改动和实际验证结果。'}
-    if(!$files.Count){throw '必须通过 --files 指定具体文件。'}
+    if(!$files.Count){throw '请在提交说明后列出要提交的文件。'}
     if(Git status --porcelain -- agent_mem.md){throw '记忆有未提交修改，请先协调。'}
     $paths=@()
     foreach($file in $files) {
@@ -122,7 +123,7 @@ try {
     }
     $last = Records | Where-Object { [string]$_.id -match '^[1-9][0-9]*$' } | Select-Object -Last 1
     $entry=[pscustomobject]@{id=([long]$last.id + 1);base=(Git rev-parse HEAD)
-        commit='';created=[datetime]::UtcNow.ToString('o');res=$message;files=$paths}
+        commit='';created=[datetime]::UtcNow.ToString('o');res=$message}
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
     Git --literal-pathspecs add -A -- @paths
     Git --literal-pathspecs commit --quiet --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
