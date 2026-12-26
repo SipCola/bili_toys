@@ -14,7 +14,7 @@
 
 ## 发布
 
-当用户决定发布项目，或提出上线、对外发布等类似需求时，必须先调用仓库根目录下的发布规则 Skill（[blilitoy-publish-rules](../skills/blilitoy-publish-rules/SKILL.md)），并按其中的规则执行发布流程，不要跳过该 Skill 自行发布。
+公共 Skill 通过 `.\agent_skill.cmd list` 查看，使用 `.\agent_skill.cmd get <名称>` 获取。用户决定发布、上线或对外发布时，先执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的发布规则。
 
 ## 提交与反馈
 
