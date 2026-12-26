@@ -10,7 +10,7 @@
 ```powershell
 git clone https://github.com/SipCola/bili_toys.git
 cd bili_toys
-.\初始化.cmd
+.\init.cmd
 ```
 
 3. 首次初始化需要联网。它会在仓库内生成快捷方式，准备 [Godot 4.8 标准版](https://github.com/godotengine/godot/releases/tag/4.8-stable)、Python 虚拟环境、媒体预览工具和 [中文 BGE 向量模型](https://huggingface.co/Xenova/bge-small-zh-v1.5)。看到 `Setup complete.` 后即可关闭窗口。
@@ -18,10 +18,10 @@ cd bili_toys
 | 根目录快捷方式 | 原始命令 | 用途 |
 | --- | --- | --- |
 | 新建项目 | `create_project.cmd` | 输入项目名，复制模板，更新 Godot 名称并重置项目记忆 |
-| 打开素材库 | `素材库.cmd` | 打开本机审核页面。使用期间保留命令行窗口，关闭窗口可停止服务 |
+| 打开素材库 | `library.cmd` | 打开本机审核页面。使用期间保留命令行窗口，关闭窗口可停止服务 |
 | 同步仓库 | `sync.cmd` | 手动执行 `git pull` 和 `git push`。需要远程写入权限，拉取失败时停止 |
 
-快捷方式包含本机路径。移动仓库后，运行 `.\初始化.cmd --icons` 重建图标和快捷方式。这一步不下载引擎和模型。
+快捷方式包含本机路径。移动仓库后，运行 `.\init.cmd --icons` 重建图标和快捷方式。这一步不下载引擎和模型。
 
 ## 创建第一个项目
 
@@ -86,7 +86,7 @@ cd ".\弹跳小球"
 
 ## 常见问题
 
-- **初始化中断**　检查网络能否访问 GitHub、Python 包源和 Hugging Face，再运行 `初始化.cmd`。只修复素材库时运行 `.\assets_library\setup.cmd`，只安装引擎时运行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\godot\install.ps1`。
+- **初始化中断**　检查网络能否访问 GitHub、Python 包源和 Hugging Face，再运行 `init.cmd`。只修复素材库时运行 `.\assets_library\setup.cmd`，只安装引擎时运行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\godot\install.ps1`。
 - **网页未自动打开**　复制命令行窗口中的 `http://127.0.0.1:端口/` 到浏览器。端口可能变化。
 - **查不到素材**　确认已审核、筛选条件正确。必要时在「素材库管理」中重建索引。
 - **识别失败**　检查 Harness 是否能读取对应类型，或在详情页手动补全资料。扫描目录时不会展开压缩包。

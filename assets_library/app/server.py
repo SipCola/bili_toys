@@ -1,6 +1,7 @@
 """Loopback-only review UI. The CLI never exposes the approve operation."""
 import argparse
 import json
+import os
 from contextlib import closing
 from pathlib import Path
 import shutil
@@ -131,17 +132,26 @@ def rebuild():
 app.mount('/',StaticFiles(directory=web,html=True),name='web')
 
 
+def task_text():
+    rules = (lib.ROOT.parent/'AGENTS.md').read_text(encoding='utf8').strip()
+    rules = rules.replace('](skills/', '](../../skills/')
+    root = os.path.relpath(lib.ROOT.parent, lib.HOME/'work')
+    return (
+        f'{rules}\n\n# 本次任务\n\n'
+        f'请在仓库根目录（相对本文件为 `{root}`）执行 `.\\assets_library\\agent_assets.cmd --start`。\n'
+        '按脚本提示分批预标记全部待识别素材并提交草稿。仅根据实际可见、可听内容判断，未知字段填 `?`，数组用 `["?"]`。'
+        '完全无法识别也要以 `?` 提交，用 `error` 写明原因。不要代替用户审核。中断后重新执行相同命令。'
+        '待识别为零或没有进展时停止，汇报待审核数量及问题。\n'
+    )
+
+
 def serve():
     parser=argparse.ArgumentParser()
     parser.add_argument('--no-open',action='store_true')
     parser.add_argument('--port',type=int,default=18736)
     opts=parser.parse_args()
     lib.init()
-    (lib.HOME/'work'/'task.md').write_text(
-        f'请在仓库根目录 {lib.ROOT.parent} 读取 AGENTS.md，执行 .\\assets_library\\agent_assets.cmd --start。\n'
-        '按脚本提示分批预标记全部待识别素材并提交草稿。仅根据实际可见、可听内容判断，未知字段填 ?，数组用 ["?"]。'
-        '完全无法识别也要以 ? 提交，用 error 写明原因。不要代替用户审核。中断后重新执行相同命令。'
-        '待识别为零或没有进展时停止，汇报待审核数量及问题。',encoding='utf8')
+    (lib.HOME/'work'/'task.md').write_text(task_text(),encoding='utf8')
     with socket.socket() as sock:
         try:
             sock.bind(('127.0.0.1',opts.port))

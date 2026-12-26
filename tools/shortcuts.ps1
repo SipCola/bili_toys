@@ -76,7 +76,7 @@ function New-LauncherIcon([string]$Kind, [string]$Color, [string]$File) {
 
 $shell = New-Object -ComObject WScript.Shell
 $launchers = @(
-    @('打开素材库','素材库.cmd','library','#6247DC'),
+    @('打开素材库','library.cmd','library','#6247DC'),
     @('新建项目','create_project.cmd','new','#098269'),
     @('同步仓库','sync.cmd','sync','#2661C4')
 )
