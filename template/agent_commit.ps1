@@ -1,109 +1,116 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$memory = Join-Path $PSScriptRoot 'agent_mem.md'
-$utf8 = [Text.UTF8Encoding]::new($false, $true)
-$keepRecent = 5
-$batchSize = 30
-$threshold = $batchSize + $keepRecent
-
-function Invoke-ProjectGit {
-    & git @args
-    if ($LASTEXITCODE -ne 0) { throw "git $($args[0]) 失败，请查看上方错误。" }
+$utf8=[Text.UTF8Encoding]::new($false,$true)
+$memory=Join-Path $PSScriptRoot 'agent_mem.md'
+$pending=Join-Path $PSScriptRoot '.agent_commit.pending.json'
+$lock=$null
+function Git {
+    & git.exe @args
+    if ($LASTEXITCODE) {throw "git $($args[0]) 失败。"}
 }
-
-function Show-Context {
-    if ($summary) { Write-Host "[历史摘要] $summary" }
-    foreach ($line in $lines | Select-Object -Skip 1) {
-        Write-Host ($line -replace '^## id：\d+，res：“(.*)”$', '- $1')
+function Records {
+    if (!(Test-Path -LiteralPath $memory)) {return}
+    $body=[IO.File]::ReadAllText($memory,$utf8)
+    $fence=([string][char]96)*3
+    if ($body -match ('(?s)'+$fence+'json\s*(.*?)\s*'+$fence)) {
+        return @($Matches[1] | ConvertFrom-Json)
     }
-    if (!$summary -and !$count) { Write-Host '[记忆] 暂无历史记录。' }
+    foreach ($m in [regex]::Matches($body,'(?m)^## id：(\d+)，res：“(.*)”$')) {
+        $hash=@(Git log -1 --format=%H --fixed-strings "--grep=$($m.Groups[2].Value)" -- .)
+        [pscustomobject]@{id="legacy-$($m.Groups[1].Value)";agent_id='unknown';task_id='unknown'
+            commit=if($hash.Count){$hash[0]}else{'unknown'};res=$m.Groups[2].Value;files=@()}
+    }
 }
-
-function Show-Reminder {
-    $through = $base + $count - $keepRecent
-    Write-Host "[下一步] 请将历史摘要与 id $base 至 $($through-1) 的旧记录合并为 400 字以内的单行中文摘要，保留关键决定、验证结果和待解决问题。最新 $keepRecent 条不要并入摘要，脚本会原样保留。"
-    Write-Host '.\agent_commit.cmd --no-pause --compress "累计摘要"'
+function Save-Memory($entry) {
+    $rows=@(Records | Where-Object {$_.id -ne $entry.id})
+    $rows=@(@($rows+$entry) | Select-Object -Last 5)
+    $json=ConvertTo-Json -InputObject $rows -Depth 8
+    $fence=([string][char]96)*3
+    $body="# 项目进展`n`n保留最新 5 条。commit 指向业务提交。`n`n"+$fence+"json`n"+$json+"`n"+$fence+"`n"
+    if ((Git status --porcelain -- agent_mem.md) -and [IO.File]::ReadAllText($memory,$utf8) -cne $body) {
+        throw '记忆文件出现其他未提交修改，恢复前请先协调；未覆盖文件。'
+    }
+    [IO.File]::WriteAllText($memory,$body,$utf8)
+    Git add -- agent_mem.md
+    if (Git status --porcelain -- agent_mem.md) {
+        Git commit --only -m "记录任务 $($entry.task_id) 的进展 [$($entry.id)]" -- agent_mem.md
+    }
+    Write-Host "[记忆提交] $(Git rev-parse HEAD)"
+    Remove-Item -LiteralPath $pending
 }
-
 try {
-    $text = ([string]$env:agentText).Trim()
-    $compress = $env:agentMode -eq 'compress'
-    if (!$text -or $text -match '[\r\n]') {
-        throw '用法：agent_commit.cmd [--no-pause] "做了什么，结果如何" 或 agent_commit.cmd [--no-pause] --compress "累计摘要"'
-    }
-    Write-Host "[项目] $PSScriptRoot"
-    $prefix = Invoke-ProjectGit rev-parse --show-prefix
-    if (!$prefix) { throw '请在共享仓库的项目子目录中执行。' }
-    $state = Invoke-ProjectGit status --short -- agent_mem.md
-    if ($state -and $state -ne '?? agent_mem.md' -and $state -ne 'A  agent_mem.md') {
-        throw 'agent_mem.md 有未提交的修改，请先核对，脚本未覆盖文件。'
-    }
-    $original = [IO.File]::ReadAllBytes($memory)
-    $lines = @($utf8.GetString($original) -split '\r?\n' | Where-Object { $_.Trim() })
-    if (!$lines.Count -or $lines[0] -notmatch '^# 0-(\d+)：“(.*)”$') {
-        throw 'agent_mem.md 的摘要格式错误。'
-    }
-    $base = [long]$Matches[1]
-    $summary = $Matches[2]
-    $count = $lines.Count - 1
-    for ($i = 0; $i -lt $count; $i++) {
-        $id = $base + $i
-        if ($lines[$i+1] -notmatch ('^## id：{0}，res：“.+”$' -f $id)) {
-            throw "明细格式或编号错误，预期 id 为 $id。"
+    $options=@{};$files=@()
+    for($i=0;$i -lt $args.Count;$i++) {
+        $key=$args[$i]
+        if($key -in '--no-pause','--start','--recover') {$options[$key]=$true;continue}
+        if($key -eq '--files') {$files=@($args | Select-Object -Skip ($i+1));break}
+        if($key -notin '--agent','--task','--message' -or $i+1 -ge $args.Count) {
+            throw '用法：agent_commit.cmd --no-pause --agent <ID> --task <ID> --message "改动和结果" --files "文件1" "文件2"；查看用 --start，恢复用 --recover。'
         }
+        $i++
+        if($options.ContainsKey($key)){throw "重复参数 $key"}
+        $options[$key]=$args[$i]
     }
-    $next = $base + $count
-    if ($env:agentMode -eq 'start') {
-        Show-Context
-        $changes = Invoke-ProjectGit -c core.quotepath=false status --short --untracked-files=all -- .
-        if ($changes) {
-            Write-Host '[已有改动] 提交会包含本项目全部改动。请核对下列文件，若有无关改动，暂停提交并告知用户。'
-            $changes | ForEach-Object { Write-Host $_ }
-        } else {
-            Write-Host '[项目] 工作区干净。'
-        }
-        if ($count -ge $threshold) { Show-Reminder }
+    $prefix=Git rev-parse --show-prefix
+    if(!$prefix){throw '请从共享仓库的项目子目录调用。'}
+    if($options['--start']) {
+        if(Test-Path -LiteralPath $memory){Write-Output ([IO.File]::ReadAllText($memory,$utf8))}
+        Git -c core.quotepath=false status --short -- .
+        if(Test-Path -LiteralPath $pending){Write-Host '[待恢复] 请执行 --recover'}
         exit 0
     }
-    if ($compress) {
-        if ($count -lt $threshold) { throw "明细未达到 $threshold 条，无需压缩。" }
-        if ([Globalization.StringInfo]::new($text).LengthInTextElements -gt 400) {
-            throw '累计摘要超过 400 字，请精简后重试。'
-        }
-        $through = $next - $keepRecent
-        $recent = @($lines | Select-Object -Last $keepRecent)
-        $content = (@(('# 0-{0}：“{1}”' -f $through, $text)) + $recent) -join "`n"
-        $message = "累计压缩至 0-$through，保留最新 $keepRecent 条完整记录"
-        $scope = 'agent_mem.md'
-    } else {
-        if ($count -ge $threshold) { Show-Context; Show-Reminder; throw '请先完成压缩，再提交项目改动。' }
-        if (!(Invoke-ProjectGit status --porcelain --untracked-files=all -- . ':(exclude)agent_mem.md')) {
-            Write-Host '[完成] 项目没有改动，未创建提交或明细。'
+    $gitDir=(Resolve-Path -LiteralPath (Git rev-parse --git-common-dir)).ProviderPath
+    try{$lock=[IO.File]::Open((Join-Path $gitDir 'bili-agent-commit.lock'),'OpenOrCreate','ReadWrite','None')}
+    catch{throw "无法取得仓库提交锁（其他 Agent 占用或路径不可写）：$_"}
+    if($options['--recover']) {
+        if(!(Test-Path -LiteralPath $pending)){throw '没有待恢复记录。'}
+        $entry=[IO.File]::ReadAllText($pending,$utf8) | ConvertFrom-Json
+        $hash=@(Git log -1 --format=%H --fixed-strings "--grep=Bili-Memory-ID: $($entry.id)" -- .)
+        if(!$hash.Count) {
+            Remove-Item -LiteralPath $pending
+            Write-Host '[恢复] 未找到业务提交，已清除标记；文件和暂存未修改，请核对后重新提交。'
             exit 0
         }
-        $content = ($lines + ('## id：{0}，res：“{1}”' -f $next, $text)) -join "`n"
-        $message = $text
-        $scope = '.'
+        if($entry.commit -and $entry.commit -ne $hash[0]){throw '恢复记录与提交不一致，请人工核对。'}
+        $entry.commit=$hash[0]
+        Write-Host "[业务提交] $($entry.commit)"
+        Save-Memory $entry
+        exit 0
     }
-
-    # Stage the original memory first. --only reads the updated working copy.
-    Invoke-ProjectGit add -A -- $scope
-    try {
-        [IO.File]::WriteAllText($memory, "$content`n", $utf8)
-        Invoke-ProjectGit commit --only -m $message -- $scope
-    } catch {
-        [IO.File]::WriteAllBytes($memory, $original)
-        throw
+    if(Test-Path -LiteralPath $pending){throw '请先执行 --recover，避免重复提交。'}
+    foreach($key in '--agent','--task') {
+        if($options[$key] -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$'){throw "$key 需要字母、数字或 ._- 标识，不同 Agent 请使用不同 UUID。"}
     }
-    Write-Host '[成功] 已提交到本地仓库。'
-    git log -1 --oneline
-    if (!$compress -and $count + 1 -ge $threshold) {
-        $lines = $content -split "`n"
-        $count += 1
-        Show-Context
-        Show-Reminder
+    $message=[string]$options['--message']
+    if(!$message.Trim() -or $message -match '[\r\n]'){throw '请提供单行改动和实际验证结果。'}
+    if(!$files.Count){throw '必须通过 --files 指定具体文件。'}
+    if(Git status --porcelain -- agent_mem.md){throw '记忆有未提交修改，请先协调。'}
+    $paths=@()
+    foreach($file in $files) {
+        $full=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot $file))
+        if(!$full.StartsWith($PSScriptRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw "文件超出项目：$file"}
+        $rel=$full.Substring($PSScriptRoot.Length+1).Replace('\','/')
+        if($rel -match '(^|/)\.git(/|$)' -or $rel -in 'agent_mem.md','.agent_commit.pending.json' -or (Test-Path -LiteralPath $full -PathType Container)){throw "只接受具体业务文件：$file"}
+        if(!(Test-Path -LiteralPath $full) -and !(Git --literal-pathspecs ls-files -- $rel)){throw "文件不存在或不是已跟踪删除项：$file"}
+        $paths+=$rel
     }
+    $paths=@($paths | Select-Object -Unique)
+    if(!(Git --literal-pathspecs status --porcelain --untracked-files=all -- @paths)){
+        Write-Host '[完成] 指定文件无改动，未提交或追加记忆。';exit 0
+    }
+    $entry=[pscustomobject]@{id=[guid]::NewGuid().ToString();agent_id=$options['--agent'];task_id=$options['--task']
+        commit='';created=[datetime]::UtcNow.ToString('o');res=$message;files=$paths}
+    [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
+    Git --literal-pathspecs add -A -- @paths
+    Git --literal-pathspecs commit --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
+    $entry.commit=Git rev-parse HEAD
+    [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
+    Write-Host "[业务提交] $($entry.commit)"
+    Save-Memory $entry
 } catch {
     Write-Host "[失败] $_"
+    if(Test-Path -LiteralPath $pending){Write-Host '[恢复] 请执行 agent_commit.cmd --no-pause --recover。'}
     exit 1
+} finally {
+    if($lock){$lock.Dispose()}
 }

@@ -3,6 +3,7 @@
 ## 日常开发
 
 1. 在本目录运行 `.\agent_commit.cmd --no-pause --start`，查看项目记忆和已有改动。
+   为当前 Agent 和当前任务各生成一个 UUID，分别作为稳定的 `agent_id` 和 `task_id`，重试时复用。同一文件的并发修改需先协调或使用独立 worktree，文件列表不能区分文件内不同 Agent 的修改。
 2. 游戏代码、场景和游戏内使用的美术、音效放在 `project/`。
 3. 修改游戏后按需运行和验证，检查日志。公共引擎为 `..\godot\Godot_console.exe`，编辑器为 `..\godot\Godot.exe`，均用 `--path .\project` 指定工程。
 
@@ -18,5 +19,6 @@
 
 ## 提交与反馈
 
-1. 修改完成后用 `git status --short -- .` 核对范围。脚本会提交本目录全部改动，发现无关改动时暂停提交并告知用户。
-2. 运行 `.\agent_commit.cmd --no-pause "改动和实际验证结果"`，按脚本提示压缩记忆。报告提交号及验证结果，未提交时说明原因。
+1. 修改完成后核对 `git status --short -- .` 和指定文件的差异，仅列出当前 Agent 负责的具体文件。文件有混合改动时先协调，不提交其他 Agent 的内容。
+2. 运行 `.\agent_commit.cmd --no-pause --agent <agent_id> --task <task_id> --message "改动和实际验证结果" --files "project/main.gd" "其他文件"`。文件相对本目录，包含新增和删除项，不接受目录；`--files` 必须放最后。不要手动编辑 `agent_mem.md`。
+3. 脚本先提交指定文件，再单独提交带 `id`、`agent_id`、`task_id` 和业务提交号的记忆，仅保留最新 5 条。报告业务和记忆提交号。记忆失败时执行 `.\agent_commit.cmd --no-pause --recover`，不要重复业务提交。无改动时不增加记录。
