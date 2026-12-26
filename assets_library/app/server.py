@@ -1,0 +1,134 @@
+"""Loopback-only review UI. The CLI never exposes the approve operation."""
+import argparse
+from contextlib import closing
+from pathlib import Path
+import shutil
+import socket
+import threading
+from uuid import uuid4
+import webbrowser
+
+from fastapi import FastAPI, UploadFile, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+import uvicorn
+
+import library as lib
+from embeddings import MODEL, FILES
+from media import TYPES
+
+web = Path(__file__).with_name('web')
+app = FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
+
+
+@app.middleware('http')
+async def local_only(request: Request, call_next):
+    host = request.headers.get('host','')
+    if host.split(':')[0]!='127.0.0.1' or (
+        request.method not in ('GET','HEAD') and (
+            request.headers.get('x-library')!='review' or
+            request.headers.get('origin')!='http://'+host)):
+        return JSONResponse({'error':'请从本地素材库页面操作'},403)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        return JSONResponse({'error':str(exc)},400)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Content-Security-Policy'] = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'"
+    if not request.url.path.startswith('/file/'):
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@app.get('/api/stats')
+def stats():
+    with closing(lib.connect()) as db:
+        stamp = db.execute('SELECT max(updated) FROM items').fetchone()[0]
+    return dict(counts=lib.stats(),updated=stamp,
+                model=all((MODEL/Path(k).name).exists() for k in FILES),
+                formats=list(TYPES))
+
+
+@app.get('/api/items')
+def items(status:str='approved',q:str='',kind:str='',tag:str='',emotion:str='',offset:int=0,limit:int=24):
+    return lib.listing(status,q,kind,tag,emotion,offset,limit)
+
+
+@app.get('/api/item/{item}')
+def item_info(item:str):
+    return lib.info(item)
+
+
+@app.get('/file/{item}/{part}')
+def file(item:str,part:str):
+    obj = lib.info(item)
+    if part=='original':
+        path = Path(obj['file'])
+    elif part in obj['previews']:
+        path = lib.HOME/'previews'/obj['sha256']/part
+    else:
+        raise ValueError('预览不存在')
+    if not path.is_file():
+        raise ValueError('本地文件不存在')
+    return FileResponse(path)
+
+
+@app.post('/api/import')
+def upload(file:UploadFile, hint:str=''):
+    path = lib.HOME/'work'/uuid4().hex
+    try:
+        with path.open('xb') as dest:
+            shutil.copyfileobj(file.file,dest)
+        if not path.stat().st_size:
+            raise ValueError('空文件')
+        return lib.ingest(path,hint or None,original=file.filename)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+@app.post('/api/edit/{action}')
+def edit(action:str, rows:list[dict]):
+    if action not in ('approve','update','retry','trash','restore'):
+        raise ValueError('未知操作')
+    results,errors = [],[]
+    for row in rows:
+        try:
+            results.append(lib.change(row['id'],int(row['version']),action,row))
+        except Exception as exc:
+            errors.append(str(row.get('id',''))+' '+str(exc))
+    return dict(results=results,errors=errors)
+
+
+@app.post('/api/scan')
+def scan():
+    return lib.scan()
+
+
+@app.post('/api/rebuild')
+def rebuild():
+    return lib.rebuild()
+
+
+app.mount('/',StaticFiles(directory=web,html=True),name='web')
+
+
+def serve():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--no-open',action='store_true')
+    parser.add_argument('--port',type=int,default=18736)
+    opts=parser.parse_args()
+    lib.init()
+    with socket.socket() as sock:
+        try:
+            sock.bind(('127.0.0.1',opts.port))
+        except OSError:
+            sock.bind(('127.0.0.1',0))
+        url = f'http://127.0.0.1:{sock.getsockname()[1]}/'
+        print('素材库已启动',url,'  关闭此窗口将停止服务。',flush=True)
+        if not opts.no_open:
+            threading.Timer(1,webbrowser.open,args=(url,)).start()
+        uvicorn.Server(uvicorn.Config(app,access_log=False,log_level='warning')).run(sockets=[sock])
+
+
+if __name__ == '__main__':
+    serve()

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材库 · Bili Toys</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6148e8"/><path d="m8 25 12 6 12-6M8 20l12 6 12-6" fill="none" stroke="#cbc1ff" stroke-width="2.5" stroke-linejoin="round"/><path d="m7 14 13-6 13 6-13 6z" fill="white"/></svg><div>Bili Toys<small>本地素材库</small></div></div>
+  <nav id="queues"></nav>
+  <div class="side-end">
+    <button id="tools" class="side"><i data-i="settings"></i>素材库管理</button>
+    <div class="health"><span></span><div id="model">正在连接本地服务</div></div>
+  </div>
+</aside>
+<main>
+  <header><div><h1 id="title">已入库</h1><span id="count"></span></div>
+    <div class="row"><button class="icon" title="刷新" id="refresh"><i data-i="refresh"></i></button>
+    <button id="add" class="primary"><i data-i="plus"></i>导入素材</button></div>
+  </header>
+  <div class="searchbar">
+    <label class="search"><i data-i="search"></i><input id="query" type="search" aria-label="搜索素材" placeholder="描述想找的画面、声音或情绪…"><kbd>/</kbd></label>
+    <button id="filter"><i data-i="filter"></i>筛选</button>
+    <div class="switch"><button id="grid" title="网格视图" class="icon active"><i data-i="grid"></i></button><button id="list" title="列表视图" class="icon"><i data-i="list"></i></button></div>
+  </div>
+  <div id="filters" hidden><input id="tag" placeholder="标签，例如：反转"><input id="emotion" placeholder="情绪，例如：喜悦"><button id="reset">重置</button><button id="apply" class="primary">应用</button></div>
+  <div class="types" id="types"></div>
+  <div id="queueTip" hidden></div>
+  <div class="batch" hidden id="batch"></div>
+  <div id="cards" class="cards"></div>
+  <div id="empty" hidden>
+    <svg viewBox="0 0 236 158" width="222" role="img" aria-label="照片、影片与声音">
+      <ellipse cx="118" cy="136" rx="92" ry="9" fill="#e8e6f6"/>
+      <g transform="rotate(-14 85 81)"><rect x="34" y="32" width="104" height="93" rx="12" fill="#d9d3ff" stroke="#bbb0fc"/><rect x="42" y="42" width="88" height="61" rx="7" fill="#9685fc"/><path d="m78 57 21 14-21 13Z" fill="white"/></g>
+      <g transform="rotate(8 134 82)"><rect x="72" y="40" width="122" height="94" rx="12" fill="white" stroke="#b6b1d5" stroke-width="1.5"/><rect x="80" y="48" width="106" height="73" rx="6" fill="#e4e2ff"/><circle cx="155" cy="67" r="11" fill="#ffb15e"/><path d="M80 106 108 80Q114 75 119 80L158 121H86Q80 121 80 115Z" fill="#8069ef"/><path d="m117 121 36-34q6-6 11 0l22 21v7q0 6-6 6Z" fill="#5542bc"/></g>
+      <rect x="162" y="98" width="53" height="39" rx="12" fill="#2dbaa1"/><path d="M174 116v4m7-9v14m7-20v25m7-19v13m7-10v6" stroke="white" stroke-linecap="round" stroke-width="3"/>
+      <path d="m193 20 3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="#8e77ff"/><circle cx="28" cy="89" r="4" fill="#ffbc72"/>
+    </svg>
+    <h2></h2><p></p><button></button>
+  </div>
+  <footer id="pages"></footer>
+</main>
+<input hidden type="file" multiple id="files">
+<dialog id="drawer"><div class="dialogHead"><h2>素材详情</h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="details"></div></dialog>
+<dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
+<div id="drag" hidden>松开鼠标，导入到待识别队列</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

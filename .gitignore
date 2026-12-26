@@ -2,3 +2,14 @@
 /godot/*.exe
 /godot/editor_data/
 .godot/
+
+# Local media library, private metadata, dependencies and model weights
+/assets_library/.venv/
+/assets_library/database/
+/assets_library/models/
+/assets_library/incoming/
+/assets_library/assets/
+/assets_library/previews/
+/assets_library/work/
+/assets_library/__pycache__/
+/assets_library/**/__pycache__/
