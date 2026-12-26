@@ -35,8 +35,8 @@ def pending(limit):
 编辑草稿 {job}
 保留 id/version，填写短名称 name、客观说明 description（含适用场景）、情绪数组 emotion 和标签数组 tags。source 和 license 不明时留空。
 无法查看时填 error 字段说明原因，不猜测。未处理的条目可以从本批 JSON 省略，下次会重新列出。
-每完成一批运行 .\\agent_assets.cmd submit "{job}"
-中断后再次执行 .\\agent_assets.cmd --start。按用户要求的范围继续，待审核后交给用户确认。""")
+每完成一批从仓库根目录运行 .\\assets_library\\agent_assets.cmd submit "{job}"
+中断后从根目录再次执行 .\\assets_library\\agent_assets.cmd --start。按用户要求的范围继续，待审核后交给用户确认。""")
 
 
 def submit(path,action):
@@ -71,7 +71,7 @@ def main():
     for name, desc in [('submit','提交识别草稿，进入待审核'),('update','按 id/version 更新资料，重新送审')]:
         p = sub.add_parser(name,help=desc)
         p.add_argument('json_file',help='JSON 文件路径；每条保留 id 和 version')
-    p = sub.add_parser('add',help='复制文件至待识别区，自动去重')
+    p = sub.add_parser('add',help='批量导入文件或文件夹，递归过滤、去重，保留源文件')
     p.add_argument('files',nargs='+')
     p.add_argument('--type',choices=lib.KINDS)
     p = sub.add_parser('search',help='语义与标签检索，默认 5 条')
@@ -113,7 +113,10 @@ def main():
     elif a.op=='info':
         output(lib.info(a.id))
     elif a.op=='add':
-        output([lib.ingest(p,a.type) for p in a.files])
+        result = lib.import_paths(a.files,a.type)
+        output(result)
+        if result['errors']:
+            raise SystemExit(1)
     else:
         output(getattr(lib,a.op)())
 

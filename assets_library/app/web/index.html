@@ -20,7 +20,8 @@
 <main>
   <header><div><h1 id="title">已入库</h1><span id="count"></span></div>
     <div class="row"><button class="icon" title="刷新" id="refresh"><i data-i="refresh"></i></button>
-    <button id="add" class="primary"><i data-i="plus"></i>导入素材</button></div>
+    <button id="addFolder"><i data-i="folder"></i>导入文件夹</button>
+    <button id="add" class="primary"><i data-i="plus"></i>导入文件</button></div>
   </header>
   <div class="searchbar">
     <label class="search"><i data-i="search"></i><input id="query" type="search" aria-label="搜索素材" placeholder="描述想找的画面、声音或情绪…"><kbd>/</kbd></label>
@@ -45,9 +46,10 @@
   <footer id="pages"></footer>
 </main>
 <input hidden type="file" multiple id="files">
+<input hidden type="file" id="folders" webkitdirectory multiple>
 <dialog id="drawer"><div class="dialogHead"><h2>素材详情</h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="details"></div></dialog>
 <dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
-<div id="drag" hidden>松开鼠标，导入到待识别队列</div>
+<div id="drag" hidden>松开鼠标，扫描文件和文件夹</div>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>

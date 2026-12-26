@@ -13,7 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 from embeddings import ROOT, MODEL_ID, embed
-from media import KINDS, TYPES, kind_for, preview
+from media import KINDS, TYPES, kind_for, preview, skip_dir, skip_file
 
 HOME = Path(os.environ.get('BILI_ASSETS_HOME', ROOT)).resolve()
 DB = HOME/'database'/'catalog.sqlite3'
@@ -203,20 +203,65 @@ def ingest(source, hint=None, original=None, adopt=False):
     return {'id':code(row['id']), 'duplicate':False, 'status':row['status']}
 
 
+def import_paths(paths, hint=None, *, scan_library=False):
+    """Walk each selected tree once. Never move or remove user-selected source files."""
+    summary = dict(added=0, duplicates=0, skipped=0, errors=[], ids=[])
+    known = set()
+    if scan_library:
+        with closing(connect()) as db:
+            known = {r[0] for r in db.execute('SELECT path FROM items')}
+
+    def process(path):
+        try:
+            if path.is_symlink() or skip_file(path, path.stat().st_size):
+                summary['skipped'] += 1
+                return
+            if scan_library:
+                rel = path.relative_to(HOME).as_posix()
+                if rel in known:
+                    return
+                path = safe_file(rel)
+            kind = TYPES[path.suffix.lower()]
+            if hint and not (hint == kind or (hint == 'music' and kind == 'audio')):
+                summary['skipped'] += 1
+                return
+            selected = 'music' if scan_library and path.parent.name=='music' else hint
+            entry = ingest(path, selected, adopt=scan_library)
+            summary['duplicates' if entry['duplicate'] else 'added'] += 1
+            if not entry['duplicate']:
+                summary['ids'].append(entry['id'])
+        except Exception as exc:
+            summary['errors'].append([str(path),str(exc)])
+
+    def exclude(path):
+        return (skip_dir(path.name) or path.is_symlink() or os.path.isjunction(path)
+                or (not scan_library and path.resolve()==HOME))
+
+    def on_error(exc):
+        summary['errors'].append([exc.filename,str(exc)])
+
+    for arg in paths:
+        root = Path(arg).absolute()
+        if not root.is_dir():
+            process(root)
+            continue
+        if exclude(root):
+            summary['skipped'] += 1
+            continue
+        for folder, dirs, files in os.walk(root, onerror=on_error):
+            parent = Path(folder)
+            kept = sorted(d for d in dirs if not exclude(parent/d))
+            summary['skipped'] += len(dirs)-len(kept)
+            dirs[:] = kept
+            for name in sorted(files):
+                process(parent/name)
+    return summary
+
+
 def scan():
-    summary = dict(added=0,duplicates=0,errors=[])
+    summary = import_paths([HOME/'incoming',HOME/'assets'],scan_library=True)
     with closing(connect()) as db:
         known = {r[0] for r in db.execute('SELECT path FROM items')}
-    for folder in ('incoming','assets'):
-        for path in (HOME/folder).rglob('*'):
-            rel = path.relative_to(HOME).as_posix()
-            if rel in known or path.suffix.lower() not in TYPES or not path.is_file():
-                continue
-            try:
-                entry = ingest(safe_file(rel),'music' if path.parent.name=='music' else None,adopt=True)
-                summary['duplicates' if entry['duplicate'] else 'added'] += 1
-            except Exception as exc:
-                summary['errors'].append([rel,str(exc)])
     summary['missing'] = [p for p in known if not safe_file(p).exists()]
     return summary
 

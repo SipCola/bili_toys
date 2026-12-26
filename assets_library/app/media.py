@@ -14,6 +14,18 @@ EXTENSIONS = {
 TYPES = {'.'+ext: kind for kind, names in EXTENSIONS.items() for ext in names.split()}
 KINDS = [*EXTENSIONS, 'music']
 
+# Also sent to the browser so rejected files need not be uploaded.
+SKIP_DIRS = {'__macosx','__pycache__','node_modules','$recycle.bin','system volume information'}
+SKIP_PREFIXES = ('.','~$')
+
+
+def skip_dir(name):
+    return name.startswith(SKIP_PREFIXES) or name.casefold() in SKIP_DIRS
+
+
+def skip_file(path, size):
+    return not size or path.name.startswith(SKIP_PREFIXES) or path.suffix.lower() not in TYPES
+
 
 def kind_for(path, hint=None):
     kind = TYPES.get(path.suffix.lower())

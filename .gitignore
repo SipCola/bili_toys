@@ -13,3 +13,9 @@
 /assets_library/work/
 /assets_library/__pycache__/
 /assets_library/**/__pycache__/
+
+# Generated for the current checkout and Windows user
+/打开素材库.lnk
+/新建项目.lnk
+/同步仓库.lnk
+/tools/icons/

@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const icons = {
+ folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',
  search:'M21 21l-5-5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
  filter:'M4 7h9m4 0h3M4 17h3m4 0h9M17 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  plus:'M5 12h14M12 5v14',x:'M6 6l12 12M18 6 6 18',list:'M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11',
@@ -25,7 +26,7 @@ $$('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
 const names={approved:'已入库',pending:'待识别',review:'待审核',failed:'识别失败',trash:'回收站'};
 const types={'':'全部',images:'图片',videos:'视频',audio:'音效',music:'音乐',models:'模型'};
 const hints={
- pending:'在 assets_library 目录让 Harness 执行 .\\agent_assets.cmd --start 识别素材。提交草稿后到「待审核」确认。',
+ pending:'在仓库根目录让 Harness 执行 .\\assets_library\\agent_assets.cmd --start 识别素材。提交草稿后到「待审核」确认。',
  review:'点击素材预览和修改资料，或勾选多条确认。通过后才会进入项目检索结果。',
  failed:'点击查看原因，修正资料或重新送交 Harness 识别。',
  trash:'回收站保留原文件与资料。恢复后将回到移入前的状态。'
@@ -107,7 +108,7 @@ function render(){
   const queue=summary.counts.review?'review':summary.counts.pending?'pending':null;
   const empty=status==='approved'&&!summary.counts.total;
   $('#empty h2').textContent=filtered?'没有匹配的素材':empty?'把素材拖到这里':'暂无'+names[status]+'素材';
-  $('#empty p').textContent=filtered?'试试其他描述，或减少筛选条件。':empty?'导入图片、视频、声音和模型，经 Harness 识别、你审核后即可检索。':status==='approved'?'审核通过的素材会出现在这里。':'可以拖入新素材，或切换到其他队列。';
+  $('#empty p').textContent=filtered?'试试其他描述，或减少筛选条件。':empty?'可同时拖入多个文件夹，自动筛选图片、视频、声音和模型。':status==='approved'?'审核通过的素材会出现在这里。':'可以拖入新素材，或切换到其他队列。';
   const b=$('#empty button');
   b.className='primary';
   b.textContent=filtered?'清除筛选':status==='approved'&&queue?'查看'+names[queue]:'选择文件';
@@ -200,45 +201,88 @@ $$('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 function pick(){if(!job)$('#files').click()}
 $('#add').onclick=pick;
-$('#files').onchange=e=>{upload([...e.target.files]);e.target.value=''};
-function upload(files){
- if(!files.length||job)return;
+$('#addFolder').onclick=()=>{if(!job)$('#folders').click()};
+for(const field of [$('#files'),$('#folders')]){
+ field.onchange=()=>{prepare([...field.files].map(file=>({file,path:file.webkitRelativePath||file.name})));field.value=''};
+}
+
+function skipPart(name){
+ return (summary.skip_prefixes||['.','~$']).some(prefix=>name.startsWith(prefix)) ||
+        (summary.skip_dirs||[]).includes(name.toLowerCase());
+}
+async function readEntry(entry,batch){
+ if(skipPart(entry.name)){batch.skipped++;return}
+ try{
+  if(entry.isFile){
+   const file=await new Promise((ok,fail)=>entry.file(ok,fail));
+   batch.files.push({file,path:entry.fullPath});
+  }else if(entry.isDirectory){
+   const reader=entry.createReader();
+   // Chromium may return only 100 children per read.
+   while(true){
+    const chunk=await new Promise((ok,fail)=>reader.readEntries(ok,fail));
+    if(!chunk.length)break;
+    for(const child of chunk)await readEntry(child,batch);
+   }
+  }
+ }catch(e){batch.errors.push(entry.fullPath+' · '+e.message)}
+}
+function prepare(files,skipped=0,errors=[]){
+ if(job)return;
+ const keep=files.filter(({file,path})=>file.size>0&&!path.split('/').some(skipPart)&&
+   summary.formats?.includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+ skipped+=files.length-keep.length;
  modal.showModal();
- $('#modalTitle').textContent='导入素材';
- $('#body').innerHTML=`<p>共 ${files.length} 个文件。原文件会保留，相同内容只导入一次。</p><label>音频归类<select id="audioKind"><option value="audio">音效</option><option value="music">音乐</option></select></label><p>图片、视频、模型自动分类。可选音乐和音效分类，审核时仍可调整。</p><div class="actions"><button id="begin" class="primary">开始导入</button></div>`;
- $('#begin').onclick=()=>task(async()=>{
-  const errors=[];
+ $('#modalTitle').textContent='批量导入';
+ $('#body').innerHTML=`<h3>可导入 ${keep.length} 个文件</h3>
+ <p>已跳过 ${skipped} 项，包括无关格式、空文件和隐藏项。按内容去重，保留源文件和目录。</p>
+ ${errors.length?`<p class="warning">读取失败 ${errors.length} 项</p>`:''}
+ <label>音频归类<select id="audioKind"><option value="audio">音效</option><option value="music">音乐</option></select></label>
+ <p>图片、视频和模型自动分类，审核时仍可调整音频分类。</p>
+ <progress hidden style="width:100%" value="0" max="${keep.length}"></progress>
+ <div class="actions"><button id="begin" class="primary" ${keep.length?'':'disabled'}>开始导入</button></div>`;
+ const btn=$('#begin'),progress=$('#body progress');
+ btn.onclick=()=>task(async()=>{
   let added=0,duplicate=0;
   const music=$('#audioKind').value==='music';
-  const btn=$('#begin');
-  btn.disabled=true;
-  for(const [i,f] of files.entries()){
-    btn.textContent=`正在导入 ${i+1} / ${files.length}`;
-    const data=new FormData();data.append('file',f);
-    try{
-     const hint=music&&/\.(mp3|wav|ogg|flac|m4a|aac|opus|wma)$/i.test(f.name)?'?hint=music':'';
-     const r=await api('import'+hint,data);
-     if(r.duplicate)duplicate++;else added++;
-    }catch(e){errors.push(f.name+' · '+e.message)}
+  btn.disabled=true;$('#audioKind').disabled=true;progress.hidden=false;
+  for(const [i,{file,path}] of keep.entries()){
+   btn.textContent=`正在导入 ${i+1} / ${keep.length}`;
+   const data=new FormData();data.append('file',file);
+   try{
+    const hint=music&&/\.(mp3|wav|ogg|flac|m4a|aac|opus|wma)$/i.test(file.name)?'?hint=music':'';
+    const r=await api('import'+hint,data);
+    if(r.skipped)skipped++;else if(r.duplicate)duplicate++;else added++;
+   }catch(e){errors.push(path+' · '+e.message)}
+   progress.value=i+1;
   }
   status='pending';reset();await load();
-  const msg=`新增 ${added} 项，重复 ${duplicate} 项，失败 ${errors.length} 项`;
+  const msg=`新增 ${added}，重复 ${duplicate}，跳过 ${skipped}，失败 ${errors.length}`;
   if(errors.length&&modal.open){
    $('#body').innerHTML=`<h3>${msg}</h3>`+errors.map(v=>`<p class="warning">${esc(v)}</p>`).join('');
   }else{modal.close();toast(msg,!!errors.length)}
  });
 }
 window.ondragover=e=>{
- if(e.dataTransfer.types.includes('Files')){e.preventDefault();if(!document.querySelector('dialog[open]'))$('#drag').hidden=false}
+ if(e.dataTransfer.types.includes('Files')){e.preventDefault();if(!job&&!document.querySelector('dialog[open]'))$('#drag').hidden=false}
 };
 window.ondragleave=e=>{if(!e.relatedTarget)$('#drag').hidden=true};
-window.ondrop=e=>{e.preventDefault();$('#drag').hidden=true;if(!document.querySelector('dialog[open]'))upload([...e.dataTransfer.files])};
+window.ondrop=async e=>{
+ e.preventDefault();$('#drag').hidden=true;
+ if(job||document.querySelector('dialog[open]'))return;
+ const entries=[...e.dataTransfer.items].map(item=>item.webkitGetAsEntry?.()).filter(Boolean);
+ if(!entries.length){prepare([...e.dataTransfer.files].map(file=>({file,path:file.name})));return}
+ const batch={files:[],skipped:0,errors:[]};
+ job=true;
+ try{for(const entry of entries)await readEntry(entry,batch)}finally{job=false}
+ prepare(batch.files,batch.skipped,batch.errors);
+};
 $('#tools').onclick=()=>{
  $('#modalTitle').textContent='素材库管理';
  $('#body').innerHTML=`<h3>本地语义索引</h3>
  <p>BGE Small 中文版 · 已索引 ${summary.counts.indexed} / ${summary.counts.approved} 项。索引仅包含已通过审核的资料。</p><button id="rebuild">重建索引</button><hr>
  <h3>同步本地文件</h3><p>扫描 assets_library 下的 incoming 和 assets 文件夹，新发现的素材会进入待识别队列。</p>
- <button id="scan">扫描文件</button><hr><h3>交给 Harness 识别</h3><p>在 Harness 中打开 assets_library，输入「维护素材库，分批识别待处理素材并提交草稿」。中断后重复这条指令，即可从未完成的条目继续。</p>
+ <button id="scan">扫描文件</button><hr><h3>交给 Harness 识别</h3><p>在 Harness 中打开仓库根目录，输入「维护素材库，分批识别待处理素材并提交草稿」。中断后重复这条指令，即可从未完成的条目继续。</p>
  <p>支持格式　${summary.formats.join(' ')}</p><div id="feedback"></div>`;
  for(const op of ['scan','rebuild'])$('#'+op).onclick=()=>task(async()=>{
   const out=$('#feedback');out.textContent='正在处理…';

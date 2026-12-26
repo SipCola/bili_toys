@@ -15,7 +15,7 @@ import uvicorn
 
 import library as lib
 from embeddings import MODEL, FILES
-from media import TYPES
+from media import TYPES, SKIP_DIRS, SKIP_PREFIXES, skip_file
 
 web = Path(__file__).with_name('web')
 app = FastAPI(docs_url=None,redoc_url=None,openapi_url=None)
@@ -46,7 +46,7 @@ def stats():
         stamp = db.execute('SELECT max(updated) FROM items').fetchone()[0]
     return dict(counts=lib.stats(),updated=stamp,
                 model=all((MODEL/Path(k).name).exists() for k in FILES),
-                formats=list(TYPES))
+                formats=list(TYPES),skip_dirs=sorted(SKIP_DIRS),skip_prefixes=SKIP_PREFIXES)
 
 
 @app.get('/api/items')
@@ -79,8 +79,8 @@ def upload(file:UploadFile, hint:str=''):
     try:
         with path.open('xb') as dest:
             shutil.copyfileobj(file.file,dest)
-        if not path.stat().st_size:
-            raise ValueError('空文件')
+        if skip_file(Path(file.filename or ''),path.stat().st_size):
+            return {'skipped':True}
         return lib.ingest(path,hint or None,original=file.filename)
     finally:
         path.unlink(missing_ok=True)

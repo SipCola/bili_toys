@@ -9,10 +9,23 @@ if ($download) { $Archive = [IO.Path]::GetTempFileName() }
 try {
     if ($download) {
         Write-Host '[Godot] 正在下载 Windows x64 标准版 4.8...'
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $Archive
+        if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+            curl.exe --fail --location --progress-bar --connect-timeout 15 --max-time 240 --retry 1 --output $Archive $url
+            if ($LASTEXITCODE) { throw '引擎下载失败。请检查 GitHub 连接或使用 -Archive 指定本地压缩包。' }
+        } else {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $Archive -TimeoutSec 240
+        }
     }
-    if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $sha256) {
+    $Archive = (Resolve-Path -LiteralPath $Archive).Path
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    $source = [IO.File]::OpenRead($Archive)
+    try {
+        $digest = [BitConverter]::ToString($algorithm.ComputeHash($source)).Replace('-', '')
+    } finally {
+        $source.Dispose()
+        $algorithm.Dispose()
+    }
+    if ($digest -ne $sha256) {
         throw 'Godot 压缩包 SHA-256 与官方发布值不符，未安装。'
     }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
