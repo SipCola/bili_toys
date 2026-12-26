@@ -2,6 +2,9 @@ extends Node3D
 ## Each species shares one mesh. UV.x carries the plant type, UV.y the
 ## brightness of individual crystals, petals and clappers.
 
+# Mouth centre, just outside the face in the model's local +Z direction.
+const SHARD_ORIGIN := Vector3(0, 10.6, 4.5) / 16.0
+
 const PLANT_SHADER := """
 shader_type spatial;
 render_mode specular_disabled;
@@ -15,14 +18,14 @@ void vertex() {
         VERTEX.x += height * sway * 0.026;
         VERTEX.y += height * cos(pose.x * 2.0) * 0.017;
         if (UV.x < 0.5) {
-            VERTEX.z += height * pose.y * 0.18;
+            VERTEX.z -= height * pose.y * 0.18;
             VERTEX.y -= height * pose.y * 0.075;
         } else {
             VERTEX.y += height * pose.y * 0.14;
             VERTEX.x *= 1.0 + height * pose.y * 0.10;
         }
     } else {
-        VERTEX.z += height * pose.z * 0.075;
+        VERTEX.z -= height * pose.z * 0.075;
         VERTEX.y -= height * pose.y * 0.045;
     }
 }
@@ -121,7 +124,7 @@ class Bloom:
 			block(side * 3.8, 3.5, -2.6, 7, 2.8, 3.2, LEAF, 0.0, side * 32.0)
 			block(side * 5.6, 5.1, -2.5, 4.6, 1.7, 2.8, LIME, 0.0, side * 32.0)
 
-	# Faces look back towards the gardener. The front has a separate firing tip.
+	# All three faces point along local +Z, including their eye highlights.
 	func _face(y: float, z: float, cheek: Color) -> void:
 		for side in [-1, 1]:
 			block(side * 1.92, y, z, 1.03, 1.94, 0.38, INK)
@@ -148,8 +151,9 @@ class Bloom:
 		block(0, 11.3, 3.7, 7.3, 5.1, 0.9, ICE, 0.07)
 		_face(11.4, 4.22, Color("fa8394"))
 		block(0, 11.5, -3.3, 5.6, 5.6, 1.6, BLUE, 0.06, 45.0)
-		block(0, 11.5, -4.35, 3.8, 3.8, 1.8, CYAN, 0.26, 45.0)
-		block(0, 11.5, -5.4, 2.2, 2.2, 1.3, ICE, 0.7, 45.0)
+		# Flat inlay on the back, visible to the player behind the defence.
+		block(0, 11.5, -4.1, 3.8, 3.8, 0.35, CYAN, 0.26, 45.0)
+		block(0, 11.5, -4.3, 2.2, 2.2, 0.25, ICE, 0.7, 45.0)
 
 	func _bells() -> void:
 		# Arching stems carry two smaller pendants beside the main golden bell.

@@ -354,6 +354,8 @@ func _plant(slot: int) -> void:
 	add_child(p.skin)
 	p.skin.setup(selected)
 	p.skin.position = slot_pos(slot)
+	# Bloom's face is local +Z. All three lanes start at the -Z gate.
+	p.skin.rotation.y = PI
 	p.cooldown = 6 if selected == 1 else 0.15
 	p.action = 1.0
 	plants[slot] = p
@@ -606,13 +608,13 @@ func _update_plants(dt: float) -> void:
 		elif p.kind == 0:
 			var front: Enemy
 			for e in enemies:
-				if e.lane == p.slot % 3 and e.skin.position.z < p.skin.position.z + 0.16:
+				if e.lane == p.slot % 3 and e.skin.position.z < p.skin.position.z:
 					if not front or e.skin.position.z > front.skin.position.z:
 						front = e
 			if front:
 				var shard := Shard.new()
 				shard.mesh = _cube(ICE, Vector3(0.14, 0.14, 0.48))
-				shard.mesh.position = p.skin.position + Vector3(0, 0.72, -0.38)
+				shard.mesh.position = p.skin.transform * Bloom.SHARD_ORIGIN
 				shard.target = front
 				shards.append(shard)
 				p.action = 1.0

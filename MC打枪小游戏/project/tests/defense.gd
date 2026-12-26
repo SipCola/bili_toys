@@ -50,6 +50,27 @@ func _run() -> void:
 	_verify(game.sun == 250 and game.plants.size() == 1, "buy exactly one flower")
 	_click(12, MOUSE_BUTTON_RIGHT)
 	_verify(game.sun == 275 and game.plants.is_empty(), "half refund")
+	# Exercise the actual planting path, independently of the menu's display poses.
+	for kind in 3:
+		game.selected = kind
+		var slot := 1 + 3 * kind
+		_click(slot)
+		var skin := game.plants[slot].skin
+		var spawn := Vector3(skin.position.x, skin.position.y, Game.Farm.SPAWN)
+		_verify(skin.basis.z.dot(skin.position.direction_to(spawn)) > 0.999, "plant %d faces horde" % kind)
+	_key(KEY_ENTER)
+	game._spawn()
+	game._update_plants(0.2)
+	_verify(game.shards.size() == 1, "crystal fires in its lane")
+	if not game.shards.is_empty():
+		var shot := game.shards[0]
+		var flower := game.plants[1].skin
+		var origin := shot.mesh.position
+		_verify(shot.target.lane == 1 and (origin - flower.position).dot(flower.basis.z) > 0,
+			"shard starts in front of crystal face")
+		game._update_shards(STEP)
+		_verify((shot.mesh.position - origin).dot(flower.basis.z) > 0, "shard flies forward")
+	game._reset()
 	_key(KEY_3)
 	_click(0)
 	_key(KEY_2)
