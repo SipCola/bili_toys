@@ -12,6 +12,10 @@
 
 仅当用户明确要求制作或修改宣传视频、图片、音频或封面时，才使用 `promo/`，只处理点名的素材。日常开发和讨论选题时不主动录制或生成素材。仅在制作或修改 B 站封面时读取 [封面 Skill](promo/bilibili-cover/SKILL.md)。
 
+## 发布
+
+当用户决定发布项目，或提出上线、对外发布等类似需求时，必须先调用仓库根目录下的发布规则 Skill（[blilitoy-publish-rules](../skills/blilitoy-publish-rules/SKILL.md)），并按其中的规则执行发布流程，不要跳过该 Skill 自行发布。
+
 ## 提交与反馈
 
 1. 修改完成后用 `git status --short -- .` 核对范围。脚本会提交本目录全部改动，发现无关改动时暂停提交并告知用户。
