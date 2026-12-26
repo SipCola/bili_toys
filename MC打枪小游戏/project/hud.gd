@@ -1,0 +1,369 @@
+extends Control
+## All input rectangles and interface art share the 1280 x 720 design space.
+const INK := Color("102039")
+const BASE := Color("14263bef")
+const BLUE := Color("243f5c")
+const LIGHT := Color("d9edff")
+const WHITE := Color("fffdf2")
+const GOLD := Color("ffda54")
+const GREEN := Color("9eef6d")
+const CYAN := Color("5df1f2")
+const RED := Color("ff7058")
+const SEEDS := ["晶刺花", "金铃花", "铁叶盾"]
+const DESCRIPTIONS := ["自动射击同路僵尸", "每 6 秒产 25 阳光", "挡住僵尸，保护后排"]
+const PLANTS := [
+	["...c.c.c...", "..ctctctc..", ".ctbbbbbtc.", ".bbcwwwwbb.", ".bcwwwwwcb.", ".bcwkwkwcb.", "..cwwwwwc..", "...bbbbbb..", "gg...g...gg", ".llgggggll.", "...ggggg..."],
+	[".....g...l.", "....gggll..", "...gyyyg...", "...yhhhy...", "..yhhhhhyo.", "..hykykyyo.", "..hyyyyyyo.", ".hyyyyyyyyo", "ooooyyyoooo", "ll..ooo..ll", "..ggggggg.."],
+	["..l.....l..", ".lgll.llgl.", "lggglllgggl", "glhhhhhhhlg", ".glgkgkglg.", "ssgglllggss", "swsgglggsws", "sssllgllsss", ".ssgglggss.", "..sgglggs..", "....ggg...."]
+]
+const PALETTE := {
+	"c":Color("2cdeff"), "b":Color("1872dd"), "t":Color("9affff"), "w":Color("eaffff"),
+	"k":INK, "g":Color("22a75c"), "l":Color("9be949"), "y":Color("ffbf1c"),
+	"h":Color("fff683"), "o":Color("ee7412"), "s":Color("90a2b4")
+}
+var game
+var font := SystemFont.new()
+var heavy := FontVariation.new()
+var buttons: Dictionary[String, Rect2] = {}
+var mouse := Vector2.ZERO
+
+
+func _ready() -> void:
+	size = Vector2(1280, 720)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if DisplayServer.get_name() == "headless":
+		hide()
+		return
+	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", "WenQuanYi Zen Hei"])
+	font.font_weight = 760
+	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	heavy.base_font = font
+	heavy.variation_embolden = 0.72
+
+
+func button_at(pos: Vector2) -> String:
+	for key in buttons:
+		if buttons[key].has_point(pos):
+			return key
+	return ""
+
+
+func _text(label: String, x: float, y: float, px: int, color := WHITE, edge := 0, align := 0, bold := false) -> void:
+	var f: Font = heavy if bold else font
+	var width := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var off := 0.5 if align == 0 else (1.0 if align > 0 else 0.0)
+	var pos := Vector2(roundf(x - width * off), roundf(y + (f.get_ascent(px) - f.get_descent(px)) * 0.5))
+	if edge > 0:
+		draw_string_outline(f, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, edge, INK)
+	draw_string(f, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+
+
+func _box(x: float, y: float, w: float, h: float, tint: Color) -> void:
+	draw_rect(Rect2(x, y, w, h), tint)
+
+
+func _plate(r: Rect2, color := BASE, edge := INK, bevel := 4.0) -> void:
+	var p := r.position
+	var e := r.end
+	var b := bevel
+	draw_colored_polygon(PackedVector2Array([
+		p + Vector2(b, 0), Vector2(e.x-b, p.y), Vector2(e.x-b, p.y+b),
+		Vector2(e.x, p.y+b), e - Vector2(0,b), e - Vector2(b,b),
+		e - Vector2(b,0), Vector2(p.x+b,e.y), Vector2(p.x+b,e.y-b),
+		Vector2(p.x,e.y-b), p + Vector2(0,b), p + Vector2(b,b)
+	]), edge)
+	draw_rect(r.grow(-b), color)
+
+
+func _fade(from: float, to: float, strength: float) -> void:
+	var a := Color("06142c")
+	a.a = strength
+	var b := Color(a, 0)
+	draw_polygon(PackedVector2Array([Vector2(from,0),Vector2(to,0),Vector2(to,720),Vector2(from,720)]),
+		PackedColorArray([a,b,b,a]))
+
+
+func _pixel(icon: Array, x: float, y: float, unit: float) -> void:
+	for row in icon.size():
+		for col in icon[row].length():
+			var tint: String = icon[row][col]
+			if tint != ".":
+				_box(x + col * unit, y + row * unit, unit, unit, PALETTE[tint])
+
+
+func _sun(x: float, y: float, u: float) -> void:
+	_pixel(["....y....",".y..y..y.","..yhhhy..","..hyyyh..","yyhyyyhyy","..hyyyh..","..yhhhy..",".y..y..y.","....y...."], x - 4.5*u, y - 4.5*u, u)
+
+
+func _button(key: String, r: Rect2, label: String, px: int, gold := false, play := false) -> void:
+	buttons[key] = r
+	var hover := r.has_point(mouse)
+	var rect := r
+	if hover:
+		rect.position.y -= 3
+	var color := (Color("ffea76") if hover else GOLD) if gold else (Color("385776") if hover else BLUE)
+	var front := INK if gold else WHITE
+	_plate(Rect2(r.position + Vector2(0,5),r.size), INK, INK, 6)
+	_plate(rect, Color("d47c20") if gold else Color("112a43"), INK, 5)
+	var face := rect.grow(-5)
+	face.size.y -= 6
+	draw_rect(face, color)
+	_box(face.position.x, face.position.y, face.size.x, 4, Color("fff9aa") if gold else Color("547692"))
+	var center := face.get_center()
+	if play:
+		var x := center.x - (label.length() * px * 0.5) - 17
+		for i in 4:
+			_box(x + i * 5, center.y - 14 + i * 4, 5, 28 - i * 8, front)
+		center.x += 18
+	_text(label, center.x, center.y, px, front, 0, 0, true)
+
+
+func _sound_button() -> void:
+	var r := Rect2(1192, 27, 58, 54)
+	buttons["sound"] = r
+	_plate(r, BLUE if r.has_point(mouse) else BASE)
+	_box(1205, 50, 6, 10, WHITE)
+	for i in 3:
+		_box(1210+i*3, 48-i*3, 4, 14+i*6, WHITE)
+	if game.muted:
+		draw_line(Vector2(1225,49),Vector2(1236,60),RED,4)
+		draw_line(Vector2(1236,49),Vector2(1225,60),RED,4)
+	else:
+		for i in 2:
+			_box(1224+i*7, 51-i*4, 3, 8+i*8, WHITE)
+			_box(1221+i*7, 48-i*4, 3, 3, WHITE)
+			_box(1221+i*7, 59+i*4, 3, 3, WHITE)
+
+
+func _title() -> void:
+	_fade(0, 750, 0.76)
+	# Offset layers give the block lettering a dark extrusion.
+	var first := "方块"
+	var second := "枪手"
+	for pass_index in 6:
+		var dy: int = [15, 10, 8, 5, 2, 0][pass_index]
+		var edge: int = [25, 23, 21, 0, 0, 0][pass_index]
+		var a: Color = [INK, INK, INK, Color("638697"), Color("c0e3ec"), WHITE][pass_index]
+		var b: Color = [INK, INK, INK, Color("d3761a"), Color("ffa825"), GOLD][pass_index]
+		_text(first, 186, 261+dy, 119, a, edge, 0, true)
+		_text(second, 427, 261+dy, 119, b, edge, 0, true)
+	_plate(Rect2(158,115,297,57), Color("236d4a"), INK, 5)
+	_pixel([".......lll","......llgg",".lll.llgg.","..lgggg...","...ggg....","....gg....","....gg...."], 178,128,4)
+	_text("植 物 守 卫 战", 324, 143, 25, WHITE, 0, 0, true)
+	_text("种下植物，举枪击退三波僵尸！", 307, 365, 25, WHITE, 7)
+	_button("start", Rect2(129,432,356,86), "开始游戏", 34, true, true)
+	_button("help", Rect2(129,538,356,63), "玩法说明", 23)
+	if game.best > 0:
+		_text("最高分   %06d" % game.best, 307, 652, 20, WHITE, 5)
+	_sound_button()
+
+
+func _help() -> void:
+	_box(0,0,1280,720,Color("071829a9"))
+	_plate(Rect2(256,70,768,580), BLUE, INK, 7)
+	_text("守住农场",640,136,42,GOLD,5,0,true)
+	_text("击退三波僵尸。僵尸越过蓝线会扣除农场生命。",640,194,23)
+	for i in 3:
+		var x := 423 + 217*i
+		_pixel(PLANTS[i],x-27,238,5)
+		_text(SEEDS[i], x, 322, 24, WHITE, 0, 0, true)
+		_text(DESCRIPTIONS[i],x,357,18,LIGHT)
+	_box(313,388,654,3,Color("446580"))
+	_text("布防",355,427,21,GREEN)
+	_text("1 / 2 / 3 选植物     左键种植     右键铲除返还一半阳光",414,427,19,WHITE,0,-1)
+	_text("战斗",355,468,21,CYAN)
+	_text("WASD 移动    空格跳跃    左键射击    右键瞄准    R 换弹",414,468,19,WHITE,0,-1)
+	_text("切换",355,509,21,GOLD)
+	_text("Tab 补种或回到射击     Esc 暂停     M 开关音效",414,509,19,WHITE,0,-1)
+	_button("home",Rect2(503,551,274,65),"知道了",24,true)
+
+
+func _status() -> void:
+	_plate(Rect2(24,22,279,67))
+	_pixel([".......","..ooo..",".oyhyo.","oyyyyyo","owowowo","owokowo","oookooo"],41,36,5)
+	_text("农场", 88, 43, 19, WHITE, 0, -1)
+	_text("%d / 10" % game.hp, 281,43,18,WHITE,0,1)
+	for i in 10:
+		_box(89+19.5*i,61,17,12,(GREEN if game.hp > 3 else RED) if game.hp > i else BLUE)
+		var t: Color = Color("ffffff42") if game.hp > i else Color.TRANSPARENT
+		_box(89+19.5*i,61,17,3,t)
+	_plate(Rect2(315,22,147,67))
+	_sun(347,55,4)
+	_text(str(game.sun),410,54,28,GOLD,0,0,true)
+	_plate(Rect2(500,22,280,67))
+	if game.live:
+		_text("第 %d / 3 波" % (game.wave+1),522,44,20,WHITE,0,-1)
+		var total: int = game.WAVES[game.wave]
+		var done: int = game.spawned - game.enemies.size()
+		_text("%d / %d" % [done,total],756,44,18,LIGHT,0,1)
+		_box(522,63,236,9,BLUE)
+		_box(522,63,236.0*done/total,9,GOLD)
+	else:
+		_text("第 %d / 3 波    布防中" % (game.wave+1),640,55,23,WHITE,0,0,true)
+	_plate(Rect2(981,22,192,67))
+	_text("得分",1000,54,19,LIGHT,0,-1)
+	_text("%06d" % game.score,1153,54,26,WHITE,0,1,true)
+	if game.mode == game.Mode.BUILD:
+		var p := Rect2(1186,22,70,67)
+		buttons["pause"] = p
+		_plate(p, BLUE if p.has_point(mouse) else BASE)
+		_box(1209,42,8,27,WHITE)
+		_box(1225,42,8,27,WHITE)
+	else:
+		_plate(Rect2(1186,22,70,67))
+		_text("ESC",1221,54,17,LIGHT)
+
+
+func _build() -> void:
+	_fade(0,344,0.55)
+	_fade(1280,966,0.55)
+	_text("选择植物",31,144,25,WHITE,6,-1,true)
+	for i in 3:
+		var y := 178 + i * 113
+		var r := Rect2(26,y,270,100)
+		buttons[str(i)] = r
+		var chosen: bool = i == game.selected
+		var can: bool = game.sun >= game.COST[i]
+		_plate(r, BLUE if chosen or r.has_point(mouse) else BASE, GOLD if chosen else INK,5)
+		_pixel(PLANTS[i],44,y+29,5)
+		_box(34,y+9,22,22,GOLD if chosen else LIGHT)
+		_text(str(i+1),45,y+20,15,INK,0,0,true)
+		_text(SEEDS[i],112,y+32,22,WHITE,0,-1,true)
+		_sun(211,y+33,2)
+		_text(str(game.COST[i]),274,y+32,21,GOLD if can else RED,0,1,true)
+		_text(DESCRIPTIONS[i],112,y+68,17,LIGHT,0,-1)
+	_text("左键种植  ·  右键铲除", 160,547,19,WHITE,5)
+	_text("铲除返还一半阳光", 160,578,17,LIGHT,5)
+	for slot in 15:
+		var c: Vector2 = game.camera.unproject_position(game.slot_pos(slot))
+		var hover: bool = slot == game.hovered
+		var can: bool = game.sun >= game.COST[game.selected]
+		if hover:
+			var tint: Color = GOLD if can or slot in game.plants else RED
+			var frame := Rect2(c.round()-Vector2(47,31),Vector2(94,62))
+			draw_rect(frame.grow(2),INK,false,6)
+			draw_rect(frame,tint,false,4)
+		if not slot in game.plants:
+			var col := Color("ffeeca9c") if not hover else WHITE
+			_box(c.x-10,c.y-3,20,6,col)
+			_box(c.x-3,c.y-10,6,20,col)
+	if not game.live:
+		for lane in 3:
+			var x := 434 + lane * 206
+			var y := 140.0 + sin(game.time * 3.7)*4.0
+			for j in 2:
+				var m := y + 16*j
+				draw_polyline(PackedVector2Array([Vector2(x-16,m-7),Vector2(x,m+3),Vector2(x+16,m-7)]),INK,10)
+				draw_polyline(PackedVector2Array([Vector2(x-16,m-7),Vector2(x,m+3),Vector2(x+16,m-7)]),RED,6)
+	_text("农 场 防 线",640,661,20,WHITE,5,0,true)
+	if game.live:
+		_plate(Rect2(1001,153,251,137))
+		_text("战斗中 · 0.3 倍速",1126,193,23,GOLD,0,0,true)
+		_text("僵尸还在前进",1126,247,20,WHITE)
+	else:
+		_plate(Rect2(996,152,258,190))
+		_text(["草芽僵尸","疾行僵尸","巨型矿工"][game.wave],1125,196,24,GOLD,0,0,true)
+		_text(["三路来袭，守住蓝线","紫巾僵尸移动更快","矿工会重击植物"][game.wave],1125,246,19,WHITE)
+		_text(["试试每路一株晶刺花","在前排种铁叶盾","集火瞄准头部"][game.wave],1125,287,19,LIGHT)
+	_text("按 Tab 切换视角" if game.live else "开战后按 Tab 补种",1125,531,19,WHITE,5)
+	_button("go",Rect2(993,573,267,78),"返回射击" if game.live else "开始战斗",27,true,true)
+
+
+func _fps() -> void:
+	var center := Vector2(640,360)
+	var gap: float = (5.0 if game.aiming else 8.0) + game.kick*330
+	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(center + dir*gap,center + dir*(gap+10),INK,6)
+		draw_line(center + dir*(gap+1),center + dir*(gap+9),WHITE,3)
+		if game.hit > 0:
+			var a: Vector2 = dir.rotated(PI/4.0)
+			draw_line(center + a*13,center + a*24,INK,6)
+			draw_line(center + a*14,center + a*23,GOLD if game.critical else WHITE,4)
+	_box(638,358,4,4,WHITE)
+	_plate(Rect2(25,620,213,69))
+	_plate(Rect2(37,632,65,43),LIGHT,BLUE,3)
+	_text("Tab",69,653,21,INK,0,0,true)
+	_text("切换布防",165,654,22,WHITE)
+	_plate(Rect2(1049,606,206,84))
+	for i in 3:
+		_box(1072+11*i,637,8,24,GOLD)
+		_box(1074+11*i,631,4,6,GOLD)
+		_box(1072+11*i,663,8,4,GOLD)
+	_text("%02d" % game.ammo,1147,647,42,RED if game.ammo < 6 else WHITE,0,0,true)
+	_text("/ 24",1212,654,22,LIGHT)
+	if game.reload_time > 0:
+		_text("换弹中",640,414,18,WHITE,4)
+		_box(580,435,120,8,INK)
+		_box(582,437,116 * (1.0-game.reload_time/game.RELOAD),4,GOLD)
+	elif game.ammo < 6:
+		_text("R  换弹",640,414,18,GOLD,5)
+	var danger := [false,false,false]
+	for e in game.enemies:
+		if e.skin.position.z > 4:
+			danger[e.lane] = true
+	for i in 3:
+		if danger[i]:
+			_text(["左路告急","中路告急","右路告急"][i],525+115*i,117,19,RED,5,0,true)
+	if game.wave == 0 and game.spawned < 6:
+		_text("WASD 移动     左键射击     右键瞄准     R 换弹",640,660,18,WHITE,5)
+
+
+func _markers() -> void:
+	var cam: Camera3D = game.camera
+	for e in game.enemies:
+		var pos: Vector3 = e.skin.position + Vector3.UP * 1.94 * e.size
+		if cam.is_position_behind(pos):
+			continue
+		if e.health < e.maximum or e.kind == 2:
+			_bar(cam.unproject_position(pos), float(e.health)/e.maximum, RED, 84 if e.boss else 47)
+	for p in game.plants.values():
+		var top: Vector3 = p.skin.position + Vector3.UP * 1.49
+		if not cam.is_position_behind(top) and p.health < game.PLANT_HP[p.kind]:
+			_bar(cam.unproject_position(top), float(p.health)/game.PLANT_HP[p.kind], GREEN, 48)
+	for n in game.notices:
+		if not cam.is_position_behind(n.pos):
+			var v := cam.unproject_position(n.pos)
+			_text(n.text,v.x,v.y - 18 - (0.75-n.life)*51,20,n.color,5,0,true)
+
+
+func _bar(pos: Vector2, ratio: float, color: Color, width: float) -> void:
+	var left := roundf(pos.x - width*0.5)
+	_box(left-2,pos.y-2,width+4,9,INK)
+	_box(left,pos.y,width*ratio,5,color)
+
+
+func _modal() -> void:
+	_box(0,0,1280,720,Color("081425ac"))
+	_plate(Rect2(362,132,556,456),BLUE,INK,7)
+	var paused: bool = game.mode == game.Mode.PAUSE
+	var headline := "已暂停" if paused else ("农场守住了！" if game.won else "防线被突破")
+	_text(headline,640,208,45,GOLD,5,0,true)
+	if paused:
+		_text("第 %d 波    ·    已击退 %d 只僵尸" % [game.wave + 1, game.kills],640,284,23)
+		_text("Tab 切换布防     Esc 继续     M 音效",640,331,18,LIGHT)
+		_sound_button()
+	else:
+		_text("得分  %06d      最高分  %06d" % [game.score,game.best],640,278,24)
+		_text("击退 %d     爆头击杀 %d     剩余生命 %d" % [game.kills,game.heads,game.hp],640,328,19,LIGHT)
+	_button("resume" if paused else "start",Rect2(470,386,340,72),"继续游戏" if paused else "再来一局",28,true,true)
+	_button("home",Rect2(470,481,340,58),"返回主菜单",21)
+
+
+func _draw() -> void:
+	mouse = get_viewport().get_mouse_position()
+	buttons.clear()
+	match game.mode:
+		game.Mode.TITLE: _title()
+		game.Mode.HELP: _help()
+		game.Mode.PAUSE, game.Mode.END: _modal()
+		_:
+			if game.hurt > 0:
+				draw_rect(Rect2(0,0,1280,720),Color(1,0.2,0.1,game.hurt),false,34)
+			if game.mode == game.Mode.BUILD:
+				_build()
+			else:
+				_fps()
+			_markers()
+			_status()
+			if game.message_time > 0:
+				_text(game.message,640,177,24,GOLD,6,0,true)
