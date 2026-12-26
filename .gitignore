@@ -1,0 +1,4 @@
+# Shared Windows editor binaries and per-project Godot caches
+/godot/*.exe
+/godot/editor_data/
+.godot/
