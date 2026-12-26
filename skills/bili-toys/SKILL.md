@@ -5,9 +5,9 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 # Bili Toys
 
-先找到包含 `create_project.cmd`、`assets_library/` 和 `template/` 的仓库根目录，从那里读取 `AGENTS.md`。以下命令在 Windows PowerShell 运行，中文或带空格的路径请加双引号。
+先判断是否已有包含 `create_project.cmd`、`assets_library/` 和 `template/` 的仓库。已有时复用并读取根目录 `AGENTS.md`。若用户要求首次部署，将 [仓库](https://github.com/SipCola/bili_toys) 克隆到用户选定的空目录，按 `README.md` 准备依赖并运行 `.\init.cmd`。只有链接或本 Skill 时，不假定仓库已经存在。
 
-若只有本 Skill，用户要求首次部署时，将 [仓库](https://github.com/SipCola/bili_toys) 克隆到用户选定的空目录，按仓库的 `README.md` 操作。已有工作区直接复用，避免覆盖已有项目。只需重建快捷方式时执行 `.\init.cmd --icons`。
+以下命令在 Windows PowerShell 运行，中文或带空格的路径加双引号。每项标明运行目录，按用户当前任务选用，避免把所有流程都执行一遍。只需重建快捷方式时，在根目录运行 `.\init.cmd --icons`。
 
 ## 获取公共 Skill
 
@@ -15,12 +15,17 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 ## 根据任务选择入口
 
-- **制作封面**　仅在用户提出需求时，从项目目录运行 `.\agent_skill.cmd get bilibili-cover`，按返回规则制作兼容 16:9 和 4:3 的封面，成品放在当前项目的 `promo/covers/`。
-
 - **创建项目**　在根目录运行 `.\create_project.cmd "项目名"`。进入新目录后读取该项目的 `AGENTS.md`，开始任务、验证 Godot 工程和提交时遵循其中的规则。
-- **发布项目**　当用户决定发布、上线、提交审核、更新线上版本或表达类似意图时，在项目目录执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的存档、加载界面、排行榜、活动奖励、页面适配和打包规则。
 - **导入文件或多个目录**　在根目录运行 `.\assets_library\agent_assets.cmd add "目录 A" "目录 B"`。只处理用户指定的路径。报告新增、重复、跳过和失败项，保留原件。若素材已由网页导入，直接处理队列。
 - **检索与取用**　从具体项目目录运行 `.\agent_assets.cmd search "自然语言描述" --limit 5`，按需要加 `--type`、`--tag`、`--emotion` 或 `--unused`。用 `info 素材ID` 核实内容和使用情况。确认合适后运行 `.\agent_assets.cmd get 素材ID --target project/art`，根据任务选择目标目录。仅在用户要求制作宣传素材时写入 `promo/`。
+- **制作封面**　仅在用户提出需求时，从项目目录运行 `.\agent_skill.cmd get bilibili-cover`，按返回规则制作兼容 16:9 和 4:3 的封面，成品放在当前项目的 `promo/covers/`。
+- **发布项目**　当用户决定发布、上线、提交审核、更新线上版本或表达类似意图时，在项目目录执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的发布规则。
+
+## 项目记忆与提交
+
+在项目目录运行 `.\agent_commit.cmd --no-pause --start` 获取已有摘要、近期记录和改动。完成修改并核对范围后执行 `.\agent_commit.cmd --no-pause "改动和实际验证结果"`。脚本会写入记忆并提交本项目全部改动，有无关改动时先告知用户。
+
+需要压缩时按脚本指明的编号范围，将历史摘要与旧记录合并为 400 字以内的摘要，再执行 `.\agent_commit.cmd --no-pause --compress "累计摘要"`。脚本保留最新 5 条完整明细，编号不重置。按脚本输出报告提交号、验证结果和未完成事项，不把未验证的结果写成通过。
 
 ## 识别与断点续处理
 
