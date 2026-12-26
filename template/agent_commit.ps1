@@ -64,14 +64,12 @@ function Save-Memory($entry) {
     Write-Host "ID=$($entry.id)"
 }
 try {
-    $options=@{};$files=@()
+    $options=@{}
     for($i=0;$i -lt $args.Count;$i++) {
         $key=$args[$i]
         if($key -in '--no-pause','--start','--recover') {$options[$key]=$true;continue}
-        if (!$key.StartsWith('--')) { $files=@($args | Select-Object -Skip $i);break }
-        if($key -eq '--files') {$files=@($args | Select-Object -Skip ($i+1));break}
         if($key -notin '--message' -or $i+1 -ge $args.Count) {
-            throw '用法：agent_commit.cmd --no-pause --message "改动和结果" "文件1" "文件2"；查看用 --start，恢复用 --recover。'
+            throw '用法：agent_commit.cmd --no-pause --message "改动和结果"；查看用 --start，恢复用 --recover。'
         }
         $i++
         if($options.ContainsKey($key)){throw "重复参数 $key"}
@@ -106,27 +104,17 @@ try {
     if(Test-Path -LiteralPath $pending){throw '请先执行 --recover，避免重复提交。'}
     $message=[string]$options['--message']
     if(!$message.Trim() -or $message -match '[\r\n]'){throw '请提供单行改动和实际验证结果。'}
-    if(!$files.Count){throw '请在提交说明后列出要提交的文件。'}
     if(Git status --porcelain -- agent_mem.md){throw '记忆有未提交修改，请先协调。'}
-    $paths=@()
-    foreach($file in $files) {
-        $full=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot $file))
-        if(!$full.StartsWith($PSScriptRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw "文件超出项目：$file"}
-        $rel=$full.Substring($PSScriptRoot.Length+1).Replace('\','/')
-        if($rel -match '(^|/)\.git(/|$)' -or $rel -in 'agent_mem.md','.agent_commit.pending.json' -or (Test-Path -LiteralPath $full -PathType Container)){throw "只接受具体业务文件：$file"}
-        if(!(Test-Path -LiteralPath $full) -and !(Git --literal-pathspecs ls-files -- $rel)){throw "文件不存在或不是已跟踪删除项：$file"}
-        $paths+=$rel
-    }
-    $paths=@($paths | Select-Object -Unique)
-    if(!(Git --literal-pathspecs status --porcelain --untracked-files=all -- @paths)){
-        Write-Host '[完成] 指定文件无改动，未提交或追加记忆。';exit 0
+    $paths=@('.', ':(exclude)agent_mem.md')
+    if(!(Git status --porcelain --untracked-files=all -- @paths)){
+        Write-Host '[完成] 当前项目无改动，未提交或追加记忆。';exit 0
     }
     $last = Records | Where-Object { [string]$_.id -match '^[1-9][0-9]*$' } | Select-Object -Last 1
     $entry=[pscustomobject]@{id=([long]$last.id + 1);base=(Git rev-parse HEAD)
         commit='';created=[datetime]::UtcNow.ToString('o');res=$message}
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
-    Git --literal-pathspecs add -A -- @paths
-    Git --literal-pathspecs commit --quiet --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
+    Git add -A -- @paths
+    Git commit --quiet --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
     $entry.commit=Git rev-parse HEAD
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
     Save-Memory $entry
