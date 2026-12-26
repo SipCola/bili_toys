@@ -13,7 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 from embeddings import ROOT, MODEL_ID, embed
-from media import KINDS, TYPES, kind_for, preview, skip_dir, skip_file
+from media import KINDS, SOUND, TYPES, kind_for, preview, skip_dir, skip_file
 
 HOME = Path(os.environ.get('BILI_ASSETS_HOME', ROOT)).resolve()
 DB = HOME/'database'/'catalog.sqlite3'
@@ -222,10 +222,12 @@ def import_paths(paths, hint=None, *, scan_library=False):
                     return
                 path = safe_file(rel)
             kind = TYPES[path.suffix.lower()]
-            if hint and not (hint == kind or (hint == 'music' and kind == 'audio')):
+            if hint and hint != kind and not (hint in SOUND and kind in SOUND):
                 summary['skipped'] += 1
                 return
-            selected = 'music' if scan_library and path.parent.name=='music' else hint
+            selected = hint
+            if scan_library and kind in SOUND and path.parent in (HOME/'assets/audio', HOME/'assets/music'):
+                selected = path.parent.name
             entry = ingest(path, selected, adopt=scan_library)
             summary['duplicates' if entry['duplicate'] else 'added'] += 1
             if not entry['duplicate']:

@@ -227,30 +227,61 @@ async function readEntry(entry,batch){
   }
  }catch(e){batch.errors.push(entry.fullPath+' · '+e.message)}
 }
-function prepare(files,skipped=0,errors=[]){
+async function prepare(files,skipped=0,errors=[]){
  if(job)return;
- const keep=files.filter(({file,path})=>file.size>0&&!path.split('/').some(skipPart)&&
-   summary.formats?.includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+ let formats;
+ try{
+  const response=await fetch('/formats.json',{cache:'no-store'});
+  if(!response.ok)throw new Error();
+  formats=await response.json();
+ }catch{toast('无法加载文件类型，请重新打开素材库。',true);return}
+ const byExtension=new Map();
+ for(const [type,extensions] of Object.entries(formats)){
+  for(const ext of extensions)byExtension.set('.'+ext,type);
+ }
+ const keep=[];
+ for(const {file,path} of files){
+  const ext=file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  const type=byExtension.get(ext);
+  if(file.size>0&&type&&!path.split('/').some(skipPart))keep.push({file,path,type,ext});
+ }
  skipped+=files.length-keep.length;
  modal.showModal();
  $('#modalTitle').textContent='批量导入';
  $('#body').innerHTML=`<h3>可导入 ${keep.length} 个文件</h3>
- <p>已跳过 ${skipped} 项，包括无关格式、空文件和隐藏项。按内容去重，保留源文件和目录。</p>
+ <p>按后缀自动分类。跳过 ${skipped} 项，导入时按内容去重，保留源文件。</p>
  ${errors.length?`<p class="warning">读取失败 ${errors.length} 项</p>`:''}
- <label>音频归类<select id="audioKind"><option value="audio">音效</option><option value="music">音乐</option></select></label>
- <p>图片、视频和模型自动分类，审核时仍可调整音频分类。</p>
+ <div id="classified"></div>
+ ${keep.some(x=>x.type==='audio'||x.type==='music')?`<details class="audioOptions">
+ <summary>调整音频分类</summary>
+ <label>音频用途可在审核时逐条修改<select id="audioKind"><option value="">按后缀自动分类</option><option value="audio">全部音频归为音效</option><option value="music">全部音频归为音乐</option></select></label>
+ </details>`:''}
  <progress hidden style="width:100%" value="0" max="${keep.length}"></progress>
  <div class="actions"><button id="begin" class="primary" ${keep.length?'':'disabled'}>开始导入</button></div>`;
  const btn=$('#begin'),progress=$('#body progress');
+ const override=$('#audioKind');
+ const classify=type=>['audio','music'].includes(type)&&override?.value?override.value:type;
+ function showTypes(){
+  const groups=Object.fromEntries(Object.keys(formats).map(k=>[k,{count:0,exts:new Set()}]));
+  for(const {type,ext} of keep){
+   const group=groups[classify(type)];
+   group.count++;group.exts.add(ext);
+  }
+  $('#classified').innerHTML=Object.entries(groups).map(([k,g])=>
+   `<div class="kindRow ${g.count?'':'muted'}">${icon(k)}<strong>${types[k]}</strong><small>${esc([...g.exts].join(' · '))}</small><b>${g.count}</b></div>`
+  ).join('');
+ }
+ if(override)override.onchange=showTypes;
+ showTypes();
  btn.onclick=()=>task(async()=>{
   let added=0,duplicate=0;
-  const music=$('#audioKind').value==='music';
-  btn.disabled=true;$('#audioKind').disabled=true;progress.hidden=false;
-  for(const [i,{file,path}] of keep.entries()){
+  if(override)override.disabled=true;
+  btn.disabled=true;progress.hidden=false;
+  for(const [i,{file,path,type}] of keep.entries()){
    btn.textContent=`正在导入 ${i+1} / ${keep.length}`;
    const data=new FormData();data.append('file',file);
    try{
-    const hint=music&&/\.(mp3|wav|ogg|flac|m4a|aac|opus|wma)$/i.test(file.name)?'?hint=music':'';
+    const hint='?hint='+classify(type);
     const r=await api('import'+hint,data);
     if(r.skipped)skipped++;else if(r.duplicate)duplicate++;else added++;
    }catch(e){errors.push(path+' · '+e.message)}

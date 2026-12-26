@@ -1,0 +1,7 @@
+{
+  "images": ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "avif"],
+  "videos": ["mp4", "webm", "mov", "mkv", "avi", "m4v", "flv", "mpg", "mpeg"],
+  "audio": ["wav", "ogg", "opus"],
+  "music": ["mp3", "flac", "m4a", "aac", "wma"],
+  "models": ["obj", "stl", "glb", "ply"]
+}

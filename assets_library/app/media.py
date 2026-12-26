@@ -1,18 +1,15 @@
 """Generate local viewing aids without changing the source media."""
+import json
 from pathlib import Path
 import re
 import subprocess
 
 from PIL import Image, ImageOps, ImageDraw
 
-EXTENSIONS = {
-    'images': 'jpg jpeg png webp gif bmp tif tiff avif',
-    'videos': 'mp4 webm mov mkv avi m4v flv mpg mpeg',
-    'audio': 'mp3 wav ogg flac m4a aac opus wma',
-    'models': 'obj stl glb ply',
-}
-TYPES = {'.'+ext: kind for kind, names in EXTENSIONS.items() for ext in names.split()}
-KINDS = [*EXTENSIONS, 'music']
+EXTENSIONS = json.loads((Path(__file__).parent/'web'/'formats.json').read_text(encoding='utf8'))
+TYPES = {'.'+ext: kind for kind, names in EXTENSIONS.items() for ext in names}
+KINDS = list(EXTENSIONS)
+SOUND = {'audio', 'music'}
 
 # Also sent to the browser so rejected files need not be uploaded.
 SKIP_DIRS = {'__macosx','__pycache__','node_modules','$recycle.bin','system volume information'}
@@ -31,7 +28,7 @@ def kind_for(path, hint=None):
     kind = TYPES.get(path.suffix.lower())
     if not kind:
         raise ValueError('暂不支持该格式：' + path.suffix)
-    if hint and kind != hint and not (hint == 'music' and kind == 'audio'):
+    if hint and kind != hint and not (hint in SOUND and kind in SOUND):
         raise ValueError('文件格式与所选类型不符')
     return hint or kind
 
