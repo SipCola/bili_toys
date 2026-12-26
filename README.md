@@ -45,6 +45,7 @@ cd bili_toys
 ```powershell
 .\agent_skill.cmd list
 .\agent_skill.cmd get bili-toys
+.\agent_skill.cmd get bilibili-cover
 .\agent_skill.cmd get blilitoy-publish-rules
 ```
 
@@ -106,4 +107,4 @@ cd ".\弹跳小球"
 - **网页未自动打开**　复制命令行窗口中的 `http://127.0.0.1:端口/` 到浏览器。端口可能变化。
 - **查不到素材**　确认已审核、筛选条件正确。必要时在「素材库管理」中重建索引。
 - **识别失败**　检查 Harness 是否能读取对应类型，或在详情页手动补全资料。扫描目录时不会展开压缩包。
-- **项目如何制作封面**　用户提出制作需求时，参照项目下的 [B 站双比例封面 Skill](template/promo/bilibili-cover/SKILL.md)。
+- **项目如何制作封面**　仅在用户提出制作需求时，在项目目录运行 `.\agent_skill.cmd get bilibili-cover` 获取公共封面规则。规则统一保存在根目录的 `skills/bilibili-cover/`，素材和成品仍放在当前项目的 `promo/` 中。
