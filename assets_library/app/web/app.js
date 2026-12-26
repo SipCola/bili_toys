@@ -23,7 +23,8 @@ function icon(name,size=18){
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 }
 $$('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));
-const names={approved:'已入库',pending:'待识别',review:'待审核',failed:'识别失败',trash:'回收站'};
+icons.rejected=icons.x;
+const names={approved:'已入库',pending:'待预标记',review:'待审核',rejected:'未通过',failed:'识别失败',trash:'回收站'};
 const types={'':'全部',images:'图片',videos:'视频',audio:'音效',music:'音乐',models:'模型'};
 const hints={
  pending:'在仓库根目录让 Harness 执行 .\\assets_library\\agent_assets.cmd --start 识别素材。提交草稿后到「待审核」确认。',
@@ -60,7 +61,7 @@ function side(k){
  return `<button class="side ${status===k?'active':''}" data-state="${k}">${icon(k)}${names[k]}<span>${summary.counts?.[k]??0}</span></button>`;
 }
 function menus(){
- $('#queues').innerHTML='<h3>素材库</h3>'+side('approved')+'<h3>处理队列</h3>'+['pending','review','failed'].map(side).join('')+'<h3>其他</h3>'+side('trash');
+ $('#queues').innerHTML='<h3>素材库</h3>'+side('approved')+'<h3>处理队列</h3>'+['pending','review','rejected','failed'].map(side).join('')+'<h3>其他</h3>'+side('trash');
  $('#types').innerHTML=Object.keys(types).map(k=>`<button data-kind="${k}" class="${kind===k?'active':''}">${k?icon(k,16):''}${types[k]}</button>`).join('');
  $('#title').textContent=names[status];
  $('#query').placeholder=status==='approved'?'描述想找的画面、声音或情绪…':'搜索文件名、标题或标签…';
@@ -83,7 +84,7 @@ async function load(){
   if(rev!==version)return;
   summary=state;stamp=state.updated;items=data.items;total=data.total;
   if(!items.length&&offset>0){offset=Math.max(0,offset-limit);return load()}
-  menus();render();
+  menus();render();workflow();
  }catch(e){toast(e.message,true)}
 }
 function duration(sec){return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0')}
@@ -170,7 +171,7 @@ async function openItem(id){
  if(editable)content+=`<audio controls src="${file}" preload="metadata"></audio>`;
  const actions=trashed?'<button class="primary" data-do="restore">恢复素材</button>':
   '<button data-do="trash" class="danger">移入回收站</button>'+
-  (['review','failed'].includes(x.status)?'<button data-do="retry">重新识别</button>':'')+
+  (['review','failed','rejected'].includes(x.status)?'<button data-do="retry">重新识别</button>':'')+
   (x.status!=='approved'?'<button data-do="update">存草稿</button>':'')+
   '<button data-do="approve" class="primary">'+(x.status==='approved'?'保存更改':'审核通过')+'</button>';
  $('#details').innerHTML=`<figure>${content}</figure>
@@ -186,17 +187,19 @@ async function openItem(id){
  <div class="row">${field('source','来源（可选）',x.source)}${field('license','授权信息（可选）',x.license)}</div>
  </fieldset></form>
  <details><summary>本地文件与使用记录（${x.uses.length}）</summary><p>${esc(x.file)}</p>${x.uses.map(u=>`<p>${esc(u.project)} · ${esc(u.target)}<br>${esc(u.created)}</p>`).join('')}</details>
- <div class="actions">${actions}</div>`;
+ <div class="actions">${session?reviewActions():actions}</div>`;
  $('#fields').onsubmit=e=>e.preventDefault();
  $('#details .actions').onclick=e=>{
    if(!e.target.dataset.do)return;
    const payload={...rowRef(x),...Object.fromEntries(new FormData($('#fields')))};
-   task(()=>change(e.target.dataset.do,[payload]));
+   task(()=>session?decide(e.target.dataset.do,payload):change(e.target.dataset.do,[payload]));
  };
- drawer.showModal();
+ drawer.classList.toggle('reviewMode',!!session);
+ setupCard(x);
+ if(!drawer.open)drawer.showModal();
  drawer.scrollTop=0;
 }
-drawer.onclose=()=>{$('#details').replaceChildren();active=null};
+drawer.onclose=()=>{if(drawer.open)return;$('#details').replaceChildren();active=null;if(session){session=null;load()}};
 $$('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 function pick(){if(!job)$('#files').click()}
@@ -289,9 +292,7 @@ async function prepare(files,skipped=0,errors=[]){
   }
   status='pending';reset();await load();
   const msg=`新增 ${added}，重复 ${duplicate}，跳过 ${skipped}，失败 ${errors.length}`;
-  if(errors.length&&modal.open){
-   $('#body').innerHTML=`<h3>${msg}</h3>`+errors.map(v=>`<p class="warning">${esc(v)}</p>`).join('');
-  }else{modal.close();toast(msg,!!errors.length)}
+  showTask(msg,errors);
  });
 }
 window.ondragover=e=>{
@@ -344,4 +345,141 @@ setInterval(async()=>{
    if($('.health').classList.contains('off')&&next.model||next.updated!==stamp||JSON.stringify(next.counts)!==JSON.stringify(summary.counts))await load();
  }catch{ $('#model').textContent='本地服务未连接';$('.health').classList.add('off') }
 },4500);
+let session=null,notified=false;
+function workflow(){
+ const {pending,review}=summary.counts;
+ $('#autoPlay').checked=summary.autoplay;
+ const bar=$('#workflow');
+ bar.hidden=!pending&&!review;
+ if(pending)notified=false;
+ bar.innerHTML=`<div><strong>${pending?'待预标记 '+pending+' 项':'预标记完成，可以审核了'}</strong>
+ <small>待审核 ${review} 项</small><progress value="${review}" max="${pending+review||1}"></progress></div>
+ <div class="row">${pending?'<button id="guide">复制任务</button>':''}
+ ${review?'<button class="primary" id="reviewNow">进入审核模式</button>':''}</div>`;
+ if(pending)$('#guide').onclick=()=>showTask();
+ if(review)$('#reviewNow').onclick=()=>task(startReview);
+ if(!pending&&review&&!notified&&!job&&!drawer.open&&!modal.open){
+  notified=true;
+  task(async()=>{
+   const q=await api('review');
+   if(!q.ids.length||drawer.open||modal.open)return;
+   $('#modalTitle').textContent='预标记完成，可以审核了';
+   $('#body').innerHTML=`<h3>共 ${q.ids.length} 项待审核</h3><p>名称和说明完整 ${q.ids.length-q.missing} 项，需要补充 ${q.missing} 项。</p>
+    <div class="actions"><button id="later">稍后</button><button class="primary" id="beginReview">进入审核模式</button></div>`;
+   $('#later').onclick=()=>modal.close();
+   $('#beginReview').onclick=()=>task(startReview);
+   modal.showModal();
+  });
+ }
+}
+function showTask(message='',errors=[]){
+ const prompt=`请读取「${summary.task}」，按文件要求整理素材库中的待预标记素材，完成后告诉我可以进行审核。`;
+ $('#modalTitle').textContent=message?'导入完成':'交给 Harness 预标记';
+ $('#body').innerHTML=`<strong>${esc(message)}</strong>
+ ${summary.counts.pending?`<p>还有 ${summary.counts.pending} 项待预标记。将以下提示词复制给 Harness，处理期间可以关闭此窗口。</p>
+ <textarea readonly rows="4" id="promptText">${esc(prompt)}</textarea>
+ <div class="row"><button id="copyPath">复制文件路径</button><button class="primary" id="copyTask">复制提示词</button></div>`:''}
+ ${errors.map(e=>`<p class="warning">${esc(e)}</p>`).join('')}`;
+ if(!modal.open)modal.showModal();
+ if(summary.counts.pending){
+  const copy=async value=>{
+   try{await navigator.clipboard.writeText(value);toast('已复制')}
+   catch{$('#promptText').value=value;$('#promptText').select();toast('请按 Ctrl+C 复制')}
+  };
+  $('#copyTask').onclick=()=>copy(prompt);
+  $('#copyPath').onclick=()=>copy(summary.task);
+ }
+}
+function playMedia(){
+ const media=$('#details figure video, #details figure audio');
+ if(!media)return;
+ if($('#autoPlay').checked)media.play().catch(()=>{if(media.isConnected)toast('浏览器未自动播放，请点击播放或按空格')});
+ else media.pause();
+}
+async function togglePlay(e){
+ const enabled=e.target.checked;
+ $('#autoPlay').checked=enabled;
+ if($('#cardPlay'))$('#cardPlay').checked=enabled;
+ playMedia();
+ try{await api('playback?enabled='+enabled,{})}catch(err){toast(err.message,true)}
+}
+$('#autoPlay').onchange=togglePlay;
+function setupCard(x){
+ const title=$('#drawer h2');
+ title.textContent=session?`审核 ${session.total-session.ids.length+1} / ${session.total}`:'素材详情';
+ title.insertAdjacentHTML('beforeend',`<label class="row playPref"><input id="cardPlay" type="checkbox" ${$('#autoPlay').checked?'checked':''}>自动播放</label>`);
+ $('#cardPlay').onchange=togglePlay;
+ for(const input of $$('#fields input,#fields textarea')){
+  const mark=()=>input.classList.toggle('unknown',/(^|[,，、])\s*[?？]+\s*($|[,，、])/.test(input.value)||
+   (['name','description'].includes(input.name)&&!input.value.trim()));
+  input.oninput=mark;mark();
+ }
+ const pic=$('#details figure img');
+ if(pic)pic.onclick=()=>pic.classList.toggle('zoom');
+ for(const el of $$('#details figure audio'))el.loop=true;
+ playMedia();
+}
+function reviewActions(){
+ return `<button data-do="undo" title="Ctrl+Z" ${session.last?'':'disabled'}>撤销</button>
+ <button class="danger" data-do="reject">A 不通过</button><button data-do="skip">S 跳过</button>
+ <button class="primary" data-do="approve">D 通过</button>`;
+}
+async function startReview(){
+ modal.close();
+ const {ids}=await api('review');
+ if(!ids.length){await load();return}
+ notified=true;
+ session={ids,total:ids.length,last:null};
+ await nextCard();
+}
+async function nextCard(){
+ while(session.ids.length){
+  const id=session.ids[0];
+  await openItem(id);
+  if(active.status==='review')return;
+  session.ids.shift();
+ }
+ const history=session.last;
+ session=null;
+ drawer.close();
+ await load();
+ $('#modalTitle').textContent='本轮审核完成';
+ $('#body').innerHTML=`<p>待审核 ${summary.counts.review} 项（含跳过），未通过区共 ${summary.counts.rejected} 项。</p>
+ <div class="actions">${history?'<button id="undoEnd">撤销上一步</button>':''}<button id="finish" class="primary">返回素材库</button></div>`;
+ if(history)$('#undoEnd').onclick=()=>task(async()=>{
+  await editOne('update',history);
+  await startReview();
+ });
+ $('#finish').onclick=()=>{modal.close();go('approved')};
+ modal.showModal();
+}
+async function editOne(op,payload){
+ const result=await api('edit/'+op,[payload]);
+ if(result.errors.length)throw new Error(result.errors[0]);
+ return result.results[0];
+}
+async function decide(op,payload){
+ if(op==='undo'){
+  if(!session.last)return;
+  await editOne('update',session.last);
+  session.ids.unshift(session.last.id);
+  session.last=null;
+ }else{
+  const result=await editOne(op==='skip'?'update':op,payload);
+  session.ids.shift();
+  session.last={...payload,version:result.version};
+ }
+ await nextCard();
+}
+document.addEventListener('keydown',e=>{
+ if(!drawer.open||e.repeat||e.isComposing||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(e.code==='Space'){
+  const el=$('#details figure audio, #details figure video');
+  if(el){e.preventDefault();if(el.paused)el.play().catch(()=>toast('无法播放原件'));else el.pause()}
+  return;
+ }
+ if(!session)return;
+ const action=e.ctrlKey?(e.code==='KeyZ'?'undo':null):({KeyA:'reject',KeyS:'skip',KeyD:'approve'})[e.code];
+ if(action){e.preventDefault();$('#details [data-do="'+action+'"]').click()}
+});
 load();

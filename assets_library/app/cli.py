@@ -17,7 +17,7 @@ def pending(limit):
     batch = lib.listing(status='pending',limit=limit)
     print('审核进度',lib.stats())
     if not batch['items']:
-        print('本轮没有待识别素材。审核及重新分配失败条目请在素材库页面操作。')
+        print('没有待预标记素材。' + ('可以进入审核模式了。' if lib.stats()['review'] else '当前没有待审核草稿。'))
         return
     drafts = []
     tasks = []
@@ -34,7 +34,7 @@ def pending(limit):
 图片描述主体、动作、场景；视频结合关键帧和音轨，必要时查看原片；音频需实际试听，区分音效 audio 和音乐 music；模型看多角度或预览。
 编辑草稿 {job}
 保留 id/version，填写短名称 name、客观说明 description（含适用场景）、情绪数组 emotion 和标签数组 tags。source 和 license 不明时留空。
-无法查看时填 error 字段说明原因，不猜测。未处理的条目可以从本批 JSON 省略，下次会重新列出。
+无法确认的字段填 ?（数组用 ["?"]）。完全无法查看时名称和说明也填 ?，用 error 写明原因，照常送审。未处理的条目从本批 JSON 省略，下次继续。
 每完成一批从仓库根目录运行 .\\assets_library\\agent_assets.cmd submit "{job}"
 中断后从根目录再次执行 .\\assets_library\\agent_assets.cmd --start。按用户要求的范围继续，待审核后交给用户确认。""")
 
@@ -44,8 +44,7 @@ def submit(path,action):
     results = []
     for item in data if isinstance(data,list) else [data]:
         try:
-            operation = 'fail' if item.get('error') else action
-            results.append(lib.change(item['id'],item['version'],operation,item))
+            results.append(lib.change(item['id'],item['version'],action,item))
         except Exception as exc:
             results.append({'id':item.get('id') if isinstance(item,dict) else None,'error':str(exc)})
     output(results)

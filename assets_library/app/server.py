@@ -1,5 +1,6 @@
 """Loopback-only review UI. The CLI never exposes the approve operation."""
 import argparse
+import json
 from contextlib import closing
 from pathlib import Path
 import shutil
@@ -40,11 +41,29 @@ async def local_only(request: Request, call_next):
     return response
 
 
+@app.post('/api/playback')
+def playback(enabled:bool):
+    (lib.HOME/'database'/'autoplay').write_text('1' if enabled else '0')
+    return enabled
+
+
+@app.get('/api/review')
+def review_queue():
+    with closing(lib.connect()) as db:
+        rows = db.execute("SELECT id,meta FROM items WHERE status='review' ORDER BY updated,id").fetchall()
+    def missing(row):
+        m = json.loads(row['meta'])
+        return any(not m[k].strip('?？ ') for k in ('name','description'))
+    return dict(ids=[lib.code(r['id']) for r in rows],missing=sum(map(missing,rows)))
+
+
 @app.get('/api/stats')
 def stats():
     with closing(lib.connect()) as db:
         stamp = db.execute('SELECT max(updated) FROM items').fetchone()[0]
-    return dict(counts=lib.stats(),updated=stamp,
+    pref = lib.HOME/'database'/'autoplay'
+    return dict(counts=lib.stats(),updated=stamp,task=str(lib.HOME/'work'/'task.md'),
+                autoplay=not pref.exists() or pref.read_text()!='0',
                 model=all((MODEL/Path(k).name).exists() for k in FILES),
                 formats=list(TYPES),skip_dirs=sorted(SKIP_DIRS),skip_prefixes=SKIP_PREFIXES)
 
@@ -88,7 +107,7 @@ def upload(file:UploadFile, hint:str=''):
 
 @app.post('/api/edit/{action}')
 def edit(action:str, rows:list[dict]):
-    if action not in ('approve','update','retry','trash','restore'):
+    if action not in ('approve','reject','update','retry','trash','restore'):
         raise ValueError('未知操作')
     results,errors = [],[]
     for row in rows:
@@ -118,6 +137,11 @@ def serve():
     parser.add_argument('--port',type=int,default=18736)
     opts=parser.parse_args()
     lib.init()
+    (lib.HOME/'work'/'task.md').write_text(
+        f'请在仓库根目录 {lib.ROOT.parent} 读取 AGENTS.md，执行 .\\assets_library\\agent_assets.cmd --start。\n'
+        '按脚本提示分批预标记全部待识别素材并提交草稿。仅根据实际可见、可听内容判断，未知字段填 ?，数组用 ["?"]。'
+        '完全无法识别也要以 ? 提交，用 error 写明原因。不要代替用户审核。中断后重新执行相同命令。'
+        '待识别为零或没有进展时停止，汇报待审核数量及问题。',encoding='utf8')
     with socket.socket() as sock:
         try:
             sock.bind(('127.0.0.1',opts.port))

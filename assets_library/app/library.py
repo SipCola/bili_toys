@@ -17,7 +17,7 @@ from media import KINDS, SOUND, TYPES, kind_for, preview, skip_dir, skip_file
 
 HOME = Path(os.environ.get('BILI_ASSETS_HOME', ROOT)).resolve()
 DB = HOME/'database'/'catalog.sqlite3'
-STATES = ('pending','review','approved','failed','trash')
+STATES = ('pending','review','approved','rejected','failed','trash')
 FIELDS = ('name','description','emotion','tags','source','license')
 STAMP = re.compile(r'(.+?)\[([^\]]*)\]＜([^＞]*)＞(\d{14,20})$')
 
@@ -97,7 +97,7 @@ def parse(stem):
     return data
 
 
-def metadata(base, patch):
+def metadata(base, patch, approve=False):
     data = {k:patch.get(k,base[k]) for k in FIELDS}
     for k,v in data.items():
         if k in ('emotion','tags'):
@@ -106,10 +106,17 @@ def metadata(base, patch):
             data[k] = v.strip()
         else:
             raise ValueError('资料格式有误：'+k)
-    if not data['name'] or not data['description']:
-        raise ValueError('请填写名称和内容说明')
-    if not data['emotion'] or not data['tags']:
-        raise ValueError('请填写情绪和标签，没有明显情绪可填中性')
+    for key in ('name','description'):
+        if not data[key] or not data[key].strip('?？ '):
+            if approve:
+                raise ValueError('请补全名称和内容说明后再通过')
+            data[key] = '?'
+    if approve:
+        for key in ('emotion','tags'):
+            data[key] = [t for t in data[key] if t.strip('?？ ')]
+        for key in ('source','license'):
+            if not data[key].strip('?？ '):
+                data[key] = ''
     return data
 
 
@@ -283,7 +290,9 @@ def change(item, version, action, patch=None):
         updates.update(status='trash',previous=state,error=row['error'])
     elif action=='restore' and state=='trash':
         updates.update(status=row['previous'],previous=None,error=row['error'])
-    elif action=='retry' and state in ('failed','review'):
+    elif action=='reject' and state=='review':
+        updates.update(status='rejected',meta=json.dumps(metadata(json.loads(row['meta']),patch)))
+    elif action=='retry' and state in ('failed','review','rejected'):
         updates.update(status='pending')
     elif action=='fail' and state=='pending':
         updates.update(status='failed',error=str(patch.get('error') or '无法识别')[:300])
@@ -292,8 +301,10 @@ def change(item, version, action, patch=None):
             raise ValueError('仅可识别待处理条目')
         source = safe_file(row['path'])
         kind = kind_for(source,patch.get('kind') or patch.get('category') or row['kind'])
-        data = metadata(json.loads(row['meta']),patch)
+        data = metadata(json.loads(row['meta']),patch,action=='approve')
         updates.update(status='review',meta=json.dumps(data),kind=kind,vector=None,model=None)
+        if action=='submit':
+            updates['error'] = str(patch.get('error') or '')[:300]
         if action=='approve':
             if not source.is_file() or digest(source)!=row['digest']:
                 raise ValueError('原文件丢失或内容发生变化，请先核对')

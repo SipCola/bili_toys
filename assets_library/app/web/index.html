@@ -13,6 +13,7 @@
   <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6148e8"/><path d="m8 25 12 6 12-6M8 20l12 6 12-6" fill="none" stroke="#cbc1ff" stroke-width="2.5" stroke-linejoin="round"/><path d="m7 14 13-6 13 6-13 6z" fill="white"/></svg><div>Bili Toys<small>本地素材库</small></div></div>
   <nav id="queues"></nav>
   <div class="side-end">
+    <label class="row playPref"><input type="checkbox" id="autoPlay" checked>音视频自动播放</label>
     <button id="tools" class="side"><i data-i="settings"></i>素材库管理</button>
     <div class="health"><span></span><div id="model">正在连接本地服务</div></div>
   </div>
@@ -30,6 +31,7 @@
   </div>
   <div id="filters" hidden><input id="tag" placeholder="标签，例如：反转"><input id="emotion" placeholder="情绪，例如：喜悦"><button id="reset">重置</button><button id="apply" class="primary">应用</button></div>
   <div class="types" id="types"></div>
+  <div id="workflow" hidden></div>
   <div id="queueTip" hidden></div>
   <div class="batch" hidden id="batch"></div>
   <div id="cards" class="cards"></div>
@@ -47,7 +49,7 @@
 </main>
 <input hidden type="file" multiple id="files">
 <input hidden type="file" id="folders" webkitdirectory multiple>
-<dialog id="drawer"><div class="dialogHead"><h2>素材详情</h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="details"></div></dialog>
+<dialog id="drawer"><div class="dialogHead"><h2>素材详情</h2><button class="icon close" title="退出审核或关闭详情（Esc）"><i data-i="x"></i></button></div><div id="details"></div></dialog>
 <dialog id="modal"><div class="dialogHead"><h2 id="modalTitle"></h2><button class="icon close" title="关闭"><i data-i="x"></i></button></div><div id="body"></div></dialog>
 <div id="drag" hidden>松开鼠标，扫描文件和文件夹</div>
 <div id="toast" role="status" hidden></div>
