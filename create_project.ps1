@@ -12,6 +12,7 @@ try {
         $Name -match '^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³]) *(\.|$)') {
         throw '请输入有效的 Windows 文件夹名，不能使用路径、保留名称或空名称。'
     }
+    $Name = 'AGP_' + ($Name -replace '^AGP_', '')
     $target = Join-Path $PSScriptRoot $Name
     if (Test-Path -LiteralPath $target) { throw "已存在同名文件或目录，未覆盖：$target" }
 

@@ -16,13 +16,13 @@
 
 需要检索或获取公共素材时，运行 `.\agent_assets.cmd help`。只将选定的素材复制到本项目。
 
-## 宣传素材（仅按用户要求）
+## 宣传素材
 
-仅当用户明确要求制作或修改宣传视频、图片、音频或封面时，才使用 `promo/`，只处理点名的素材。日常开发和讨论选题时不主动录制或生成素材。制作或修改 B 站封面时，执行 `.\agent_skill.cmd get bilibili-cover` 获取公共封面规则。
+首次发布或更新上线时，按发布规则自动生成 Toy 封面和图标。其他宣传素材仅在用户明确要求时制作或修改，放在 `promo/`。日常开发和讨论选题时不主动录制或生成素材。制作或修改 B 站视频封面时，执行 `.\agent_skill.cmd get bilibili-cover` 获取公共封面规则。
 
 ## 发布
 
-公共 Skill 通过 `.\agent_skill.cmd list` 查看，使用 `.\agent_skill.cmd get <名称>` 获取。用户决定发布、上线或对外发布时，先执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的发布规则。
+用户决定发布、上线或对外发布时，先执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的发布规则。
 
 ## 提交与反馈
 
