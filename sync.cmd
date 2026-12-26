@@ -1,32 +1,41 @@
 @echo off
-setlocal
-
-rem Run Git commands from this script's repository directory.
-pushd "%~dp0"
-if errorlevel 1 goto directory_failed
-
-echo Pulling from remote...
+setlocal DisableDelayedExpansion
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "originalCP=%%C"
+chcp 65001 >nul
+set "result=1"
+set "waitForKey=yes"
+if /i "%~1"=="--no-pause" (
+    set "waitForKey="
+    shift /1
+)
+pushd "%~dp0" || goto directory_failed
+echo [仓库] %CD%
+echo [1/2] 正在拉取远程更新...
 git pull
 if errorlevel 1 goto pull_failed
-
-echo Pushing to remote...
+chcp 65001 >nul
+echo [2/2] 拉取成功，正在推送本地提交...
 git push
 if errorlevel 1 goto push_failed
-
-echo Sync completed successfully.
-popd
-exit /b 0
+echo [成功] 推送完成，仓库已同步。
+set "result=0"
+goto done
 
 :pull_failed
-echo ERROR: git pull failed. Push was not attempted. 1>&2
-popd
-exit /b 1
+echo [失败] 拉取失败，未执行推送。请查看上方错误。 1>&2
+goto done
 
 :push_failed
-echo ERROR: git push failed. 1>&2
-popd
-exit /b 1
+echo [失败] 拉取成功，但推送失败。请查看上方错误。 1>&2
+goto done
 
 :directory_failed
-echo ERROR: Could not open the repository directory. 1>&2
-exit /b 1
+echo [失败] 无法进入仓库目录，未执行同步。 1>&2
+goto finish
+
+:done
+popd
+:finish
+if defined waitForKey pause
+chcp %originalCP% >nul
+exit /b %result%
