@@ -8,21 +8,40 @@ function Git {
     & git.exe @args
     if ($LASTEXITCODE) {throw "git $($args[0]) 失败。"}
 }
+function Expand-Records($items) {
+    foreach ($item in $items) {
+        if ($item.PSObject.Properties['id']) { $item }
+        elseif ($item.PSObject.Properties['value']) { Expand-Records $item.value }
+        else { throw '无法识别记忆记录，请检查 agent_mem.md。' }
+    }
+}
 function Records {
     if (!(Test-Path -LiteralPath $memory)) {return}
     $body=[IO.File]::ReadAllText($memory,$utf8)
     $fence=([string][char]96)*3
     if ($body -match ('(?s)'+$fence+'json\s*(.*?)\s*'+$fence)) {
-        return @($Matches[1] | ConvertFrom-Json)
+        $lastId = 0L
+        foreach ($row in (Expand-Records (ConvertFrom-Json -InputObject $Matches[1]))) {
+            $lastId++
+            if ([string]$row.id -match '^(?:legacy-)?([0-9]+)$') {
+                $lastId = [Math]::Max($lastId, [long]$Matches[1])
+            }
+            [pscustomobject]@{id=$lastId;res=$row.res;commit=$row.commit}
+        }
+        return
     }
     foreach ($m in [regex]::Matches($body,'(?m)^## id：(\d+)，res：“(.*)”$')) {
         $hash=@(Git log -1 --format=%H --fixed-strings "--grep=$($m.Groups[2].Value)" -- .)
-        [pscustomobject]@{id="legacy-$($m.Groups[1].Value)";agent_id='unknown';task_id='unknown'
-            commit=if($hash.Count){$hash[0]}else{'unknown'};res=$m.Groups[2].Value;files=@()}
+        [pscustomobject]@{id=[long]$m.Groups[1].Value
+            commit=if($hash.Count){$hash[0]}else{'unknown'};res=$m.Groups[2].Value}
     }
 }
 function Save-Memory($entry) {
-    $rows=@(Records | Where-Object {$_.id -ne $entry.id})
+    $rows=@(Records)
+    $saved=$rows | Where-Object { $_.commit -eq $entry.commit } | Select-Object -Last 1
+    if ($saved) { $entry.id=$saved.id }
+    else { $entry.id=1L + [long]($rows | Select-Object -Last 1).id }
+    $rows=@($rows | Where-Object { $_.id -ne $entry.id })
     $rows=@(@($rows+($entry | Select-Object id,res,commit)) | Select-Object -Last 5)
     $json=ConvertTo-Json -InputObject $rows -Depth 8
     $fence=([string][char]96)*3
