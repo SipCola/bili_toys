@@ -8,8 +8,17 @@ function Invoke-ProjectGit {
     if ($LASTEXITCODE -ne 0) { throw "git $($args[0]) 失败，请查看上方错误。" }
 }
 
+function Show-Context {
+    if ($summary) { Write-Host "[历史摘要] $summary" }
+    foreach ($line in $lines | Select-Object -Skip 1) {
+        Write-Host ($line -replace '^## id：\d+，res：“(.*)”$', '- $1')
+    }
+    if (!$summary -and !$count) { Write-Host '[记忆] 暂无历史记录。' }
+}
+
 function Show-Reminder {
-    Write-Host '[需要压缩] 请将已有摘要和全部新增明细合并为 400 字以内的摘要，执行 agent_commit.cmd --compress "累计摘要"。'
+    Write-Host '[下一步] 请立即合并历史摘要与全部明细，保留关键决定、当前状态、验证结果和待解决问题。写成 400 字以内的单行中文摘要，替换下面的占位文字并执行：'
+    Write-Host '.\agent_commit.cmd --no-pause --compress "累计摘要"'
 }
 
 try {
@@ -31,6 +40,7 @@ try {
         throw 'agent_mem.md 的摘要格式错误。'
     }
     $base = [long]$Matches[1]
+    $summary = $Matches[2]
     $count = $lines.Count - 1
     for ($i = 0; $i -lt $count; $i++) {
         $id = $base + $i
@@ -39,6 +49,18 @@ try {
         }
     }
     $next = $base + $count
+    if ($env:agentMode -eq 'start') {
+        Show-Context
+        $changes = Invoke-ProjectGit -c core.quotepath=false status --short --untracked-files=all -- .
+        if ($changes) {
+            Write-Host '[已有改动] 提交会包含本项目全部改动。请核对下列文件，若有无关改动，暂停提交并告知用户。'
+            $changes | ForEach-Object { Write-Host $_ }
+        } else {
+            Write-Host '[项目] 工作区干净。'
+        }
+        if ($count -ge 30) { Show-Reminder }
+        exit 0
+    }
     if ($compress) {
         if ($count -lt 30) { throw '新增明细未达到 30 条，无需压缩。' }
         if ([Globalization.StringInfo]::new($text).LengthInTextElements -gt 400) {
@@ -48,7 +70,7 @@ try {
         $message = "合并历史摘要与 $count 条明细，累计压缩至 0-$next"
         $scope = 'agent_mem.md'
     } else {
-        if ($count -ge 30) { Show-Reminder; throw '请先完成压缩，再提交项目改动。' }
+        if ($count -ge 30) { Show-Context; Show-Reminder; throw '请先完成压缩，再提交项目改动。' }
         if (!(Invoke-ProjectGit status --porcelain --untracked-files=all -- . ':(exclude)agent_mem.md')) {
             Write-Host '[完成] 项目没有改动，未创建提交或明细。'
             exit 0
@@ -69,7 +91,11 @@ try {
     }
     Write-Host '[成功] 已提交到本地仓库。'
     git log -1 --oneline
-    if (!$compress -and $count + 1 -ge 30) { Show-Reminder }
+    if (!$compress -and $count + 1 -ge 30) {
+        $lines = $content -split "`n"
+        Show-Context
+        Show-Reminder
+    }
 } catch {
     Write-Host "[失败] $_"
     exit 1

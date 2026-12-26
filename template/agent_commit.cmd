@@ -6,6 +6,7 @@ if /i "%~1"=="--no-pause" (
     shift /1
 )
 set "agentMode=commit"
+if /i "%~1"=="--start" set "agentMode=start"
 if /i "%~1"=="--compress" (
     set "agentMode=compress"
     shift /1
