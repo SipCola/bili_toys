@@ -1,8 +1,8 @@
 @echo off
 setlocal
 
-rem Run Git commands from the parent repository, regardless of the current directory.
-pushd "%~dp0.."
+rem Run Git commands from this script's repository directory.
+pushd "%~dp0"
 if errorlevel 1 goto directory_failed
 
 echo Pulling from remote...
@@ -28,5 +28,5 @@ popd
 exit /b 1
 
 :directory_failed
-echo ERROR: Could not open the parent repository directory. 1>&2
+echo ERROR: Could not open the repository directory. 1>&2
 exit /b 1
