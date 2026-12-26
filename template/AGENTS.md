@@ -1,8 +1,16 @@
 # 项目工作规则
 
-路径均相对本目录。开始时运行 `.\agent_commit.cmd --no-pause --start`。
+## 日常开发
 
-- 游戏工程在 `project/`。直接调用公共引擎 `..\godot\Godot_console.exe`（编辑器 `..\godot\Godot.exe`），用 `--path .\project` 指定工程，按改动验证并检查日志。
-- 宣传素材放在 `promo/`。制作或审查 B 站封面时先读 [封面 Skill](promo/bilibili-cover/SKILL.md)。
+1. 在本目录运行 `.\agent_commit.cmd --no-pause --start`，查看项目记忆和已有改动。
+2. 游戏代码、场景和游戏内使用的美术、音效放在 `project/`。
+3. 修改游戏后按需运行和验证，检查日志。公共引擎为 `..\godot\Godot_console.exe`，编辑器为 `..\godot\Godot.exe`，均用 `--path .\project` 指定工程。
 
-提交前执行 `git status --short -- .`。有无关改动时暂停并告知用户，否则运行 `.\agent_commit.cmd --no-pause "改动和验证结果"`，按提示压缩记忆并报告结果。
+## 宣传素材（仅按用户要求）
+
+仅当用户明确要求制作或修改宣传视频、图片、音频或封面时，才使用 `promo/`，只处理点名的素材。日常开发和讨论选题时不主动录制或生成素材。仅在制作或修改 B 站封面时读取 [封面 Skill](promo/bilibili-cover/SKILL.md)。
+
+## 提交与反馈
+
+1. 修改完成后用 `git status --short -- .` 核对范围。脚本会提交本目录全部改动，发现无关改动时暂停提交并告知用户。
+2. 运行 `.\agent_commit.cmd --no-pause "改动和实际验证结果"`，按脚本提示压缩记忆。报告提交号及验证结果，未提交时说明原因。
