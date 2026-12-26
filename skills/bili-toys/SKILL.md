@@ -23,9 +23,9 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 ## 项目记忆与提交
 
-在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。为当前 Agent 和任务各生成一个 UUID，作为 `agent_id` 和 `task_id`，在工作期间及重试时复用。用记录中的标识核对工作归属，不能把标识当作文件内容归属的自动证明。
+在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。提交后可从脚本输出读取各项 ID。
 
-完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --agent <agent_id> --task <task_id> --message "改动和实际验证结果" --files "具体文件1" "具体文件2"`。文件相对项目目录，`--files` 放最后，不传目录。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
+完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" --files "具体文件1" "具体文件2"`。文件相对项目目录，`--files` 放最后，不传目录。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
 
 脚本先提交指定文件，再单独提交记忆。记忆保留最新 5 条，每条有唯一 `id`、`agent_id`、`task_id`、业务提交号和结果。不要手动编辑或压缩。若记忆写入失败，先执行 `.\agent_commit.cmd --no-pause --recover`，避免重复业务提交。锁忙时等其他 Agent 完成后重试。向用户报告两个提交号、实际验证结果和未完成事项。
 

@@ -36,18 +36,16 @@ cd bili_toys
 
 > 给小球加入跳跃和落地反馈，用公共 Godot 验证并告诉我结果。
 
-`agent_commit.cmd` 仅提交当前 Agent 明确指定的文件。首次提交前配置 Git 用户名和邮箱，在项目目录为 Agent 和任务各生成一个 UUID，重试时复用相同标识。
+`agent_commit.cmd` 仅提交当前 Agent 明确指定的文件。首次提交前配置 Git 用户名和邮箱，再从项目目录运行以下命令。
 
 ```powershell
-$agentId = [guid]::NewGuid().ToString()
-$taskId = [guid]::NewGuid().ToString()
 .\agent_commit.cmd --no-pause --start
-.\agent_commit.cmd --no-pause --agent $agentId --task $taskId --message "调整小球跳跃，尚未运行验证" --files "project/main.gd"
+.\agent_commit.cmd --no-pause --message "调整小球跳跃，尚未运行验证" --files "project/main.gd"
 ```
 
 `--files` 放在最后，可列多个相对项目目录的具体文件，支持新增和已跟踪的删除项，不接受目录。脚本不会提交未列出的业务文件。多个 Agent 同时修改同一文件时，文件列表无法区分行的归属，需先协调或采用独立 Git worktree。
 
-记忆由脚本管理，不再累计压缩。`agent_mem.md` 保留最新 5 条 JSON 记录，每条包含唯一 UUID `id`、调用者提供的 `agent_id` 和 `task_id`、业务提交号 `commit`、时间、说明和文件列表。旧格式首次提交时迁移，无法确定的历史 Agent、任务标记为 `unknown`，更早记录可从 Git 历史查阅。
+记忆由脚本管理，不再累计压缩。`agent_mem.md` 保留最新 5 条 JSON 记录，每条包含唯一 UUID `id`、自动取得的 `agent_id`、脚本为本次业务提交生成的 `task_id`、业务提交号 `commit`、时间、说明和文件列表。旧格式首次提交时迁移，无法确定的历史 Agent、任务标记为 `unknown`，更早记录可从 Git 历史查阅。提交和恢复时会输出各项 ID。脚本优先用有效的 `CODEX_THREAD_ID` 标识会话，缺少该值时为本次调用生成独立 ID。
 
 脚本先提交指定文件，再单独提交记忆，输出两个提交号，避免提交号的自引用。使用仓库共享锁串行执行脚本提交，锁忙时稍后重试。记忆失败或进程中断时，运行 `.\agent_commit.cmd --no-pause --recover`，脚本根据业务提交中的记录 ID 恢复，无需重复提交业务文件。未提交成功则清除恢复标记并要求核对后重试。恢复信息只存在本地。不要同时使用其他 Git 写操作绕过这把锁。无改动时不新增记忆。
 
