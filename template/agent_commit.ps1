@@ -2,6 +2,9 @@
 Set-Location -LiteralPath $PSScriptRoot
 $memory = Join-Path $PSScriptRoot 'agent_mem.md'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
+$keepRecent = 5
+$batchSize = 30
+$threshold = $batchSize + $keepRecent
 
 function Invoke-ProjectGit {
     & git @args
@@ -17,7 +20,8 @@ function Show-Context {
 }
 
 function Show-Reminder {
-    Write-Host '[下一步] 请立即合并历史摘要与全部明细，保留关键决定、当前状态、验证结果和待解决问题。写成 400 字以内的单行中文摘要，替换下面的占位文字并执行：'
+    $through = $base + $count - $keepRecent
+    Write-Host "[下一步] 请将历史摘要与 id $base 至 $($through-1) 的旧记录合并为 400 字以内的单行中文摘要，保留关键决定、验证结果和待解决问题。最新 $keepRecent 条不要并入摘要，脚本会原样保留。"
     Write-Host '.\agent_commit.cmd --no-pause --compress "累计摘要"'
 }
 
@@ -58,19 +62,21 @@ try {
         } else {
             Write-Host '[项目] 工作区干净。'
         }
-        if ($count -ge 30) { Show-Reminder }
+        if ($count -ge $threshold) { Show-Reminder }
         exit 0
     }
     if ($compress) {
-        if ($count -lt 30) { throw '新增明细未达到 30 条，无需压缩。' }
+        if ($count -lt $threshold) { throw "明细未达到 $threshold 条，无需压缩。" }
         if ([Globalization.StringInfo]::new($text).LengthInTextElements -gt 400) {
             throw '累计摘要超过 400 字，请精简后重试。'
         }
-        $content = '# 0-{0}：“{1}”' -f $next, $text
-        $message = "合并历史摘要与 $count 条明细，累计压缩至 0-$next"
+        $through = $next - $keepRecent
+        $recent = @($lines | Select-Object -Last $keepRecent)
+        $content = (@(('# 0-{0}：“{1}”' -f $through, $text)) + $recent) -join "`n"
+        $message = "累计压缩至 0-$through，保留最新 $keepRecent 条完整记录"
         $scope = 'agent_mem.md'
     } else {
-        if ($count -ge 30) { Show-Context; Show-Reminder; throw '请先完成压缩，再提交项目改动。' }
+        if ($count -ge $threshold) { Show-Context; Show-Reminder; throw '请先完成压缩，再提交项目改动。' }
         if (!(Invoke-ProjectGit status --porcelain --untracked-files=all -- . ':(exclude)agent_mem.md')) {
             Write-Host '[完成] 项目没有改动，未创建提交或明细。'
             exit 0
@@ -91,8 +97,9 @@ try {
     }
     Write-Host '[成功] 已提交到本地仓库。'
     git log -1 --oneline
-    if (!$compress -and $count + 1 -ge 30) {
+    if (!$compress -and $count + 1 -ge $threshold) {
         $lines = $content -split "`n"
+        $count += 1
         Show-Context
         Show-Reminder
     }
