@@ -45,7 +45,7 @@ try {
         if($key -in '--no-pause','--start','--recover') {$options[$key]=$true;continue}
         if($key -eq '--files') {$files=@($args | Select-Object -Skip ($i+1));break}
         if($key -notin '--agent','--task','--message' -or $i+1 -ge $args.Count) {
-            throw '用法：agent_commit.cmd --no-pause --agent <ID> --task <ID> --message "改动和结果" --files "文件1" "文件2"；查看用 --start，恢复用 --recover。'
+            throw '用法：agent_commit.cmd --no-pause --message "改动和结果" --files "文件1" "文件2"；查看用 --start，恢复用 --recover。'
         }
         $i++
         if($options.ContainsKey($key)){throw "重复参数 $key"}
@@ -73,11 +73,20 @@ try {
         }
         if($entry.commit -and $entry.commit -ne $hash[0]){throw '恢复记录与提交不一致，请人工核对。'}
         $entry.commit=$hash[0]
+        Write-Host "[标识] id=$($entry.id) agent_id=$($entry.agent_id) task_id=$($entry.task_id)"
         Write-Host "[业务提交] $($entry.commit)"
         Save-Memory $entry
         exit 0
     }
     if(Test-Path -LiteralPath $pending){throw '请先执行 --recover，避免重复提交。'}
+    if (!$options.ContainsKey('--agent')) {
+        $options['--agent'] = if ($env:CODEX_THREAD_ID -match '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$') {
+            $env:CODEX_THREAD_ID
+        } else {
+            [guid]::NewGuid().ToString()
+        }
+    }
+    if (!$options.ContainsKey('--task')) { $options['--task'] = [guid]::NewGuid().ToString() }
     foreach($key in '--agent','--task') {
         if($options[$key] -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$'){throw "$key 需要字母、数字或 ._- 标识，不同 Agent 请使用不同 UUID。"}
     }
@@ -105,6 +114,7 @@ try {
     Git --literal-pathspecs commit --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
     $entry.commit=Git rev-parse HEAD
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
+    Write-Host "[标识] id=$($entry.id) agent_id=$($entry.agent_id) task_id=$($entry.task_id)"
     Write-Host "[业务提交] $($entry.commit)"
     Save-Memory $entry
 } catch {
