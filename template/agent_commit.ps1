@@ -23,7 +23,7 @@ function Records {
 }
 function Save-Memory($entry) {
     $rows=@(Records | Where-Object {$_.id -ne $entry.id})
-    $rows=@(@($rows+$entry) | Select-Object -Last 5)
+    $rows=@(@($rows+($entry | Select-Object id,res,commit)) | Select-Object -Last 5)
     $json=ConvertTo-Json -InputObject $rows -Depth 8
     $fence=([string][char]96)*3
     $body="# 项目进展`n`n保留最新 5 条。commit 指向业务提交。`n`n"+$fence+"json`n"+$json+"`n"+$fence+"`n"
@@ -33,10 +33,10 @@ function Save-Memory($entry) {
     [IO.File]::WriteAllText($memory,$body,$utf8)
     Git add -- agent_mem.md
     if (Git status --porcelain -- agent_mem.md) {
-        Git commit --only -m "记录任务 $($entry.task_id) 的进展 [$($entry.id)]" -- agent_mem.md
+        Git commit --quiet --only -m "记录进展 $($entry.id)" -- agent_mem.md
     }
-    Write-Host "[记忆提交] $(Git rev-parse HEAD)"
     Remove-Item -LiteralPath $pending
+    Write-Host "ID=$($entry.id)"
 }
 try {
     $options=@{};$files=@()
@@ -44,7 +44,7 @@ try {
         $key=$args[$i]
         if($key -in '--no-pause','--start','--recover') {$options[$key]=$true;continue}
         if($key -eq '--files') {$files=@($args | Select-Object -Skip ($i+1));break}
-        if($key -notin '--agent','--task','--message' -or $i+1 -ge $args.Count) {
+        if($key -notin '--message' -or $i+1 -ge $args.Count) {
             throw '用法：agent_commit.cmd --no-pause --message "改动和结果" --files "文件1" "文件2"；查看用 --start，恢复用 --recover。'
         }
         $i++
@@ -65,7 +65,8 @@ try {
     if($options['--recover']) {
         if(!(Test-Path -LiteralPath $pending)){throw '没有待恢复记录。'}
         $entry=[IO.File]::ReadAllText($pending,$utf8) | ConvertFrom-Json
-        $hash=@(Git log -1 --format=%H --fixed-strings "--grep=Bili-Memory-ID: $($entry.id)" -- .)
+        $range = if ($entry.base) { "$($entry.base)..HEAD" } else { 'HEAD' }
+        $hash=@(Git log -1 --format=%H $range "--grep=^Bili-Memory-ID: $([regex]::Escape([string]$entry.id))$" -- .)
         if(!$hash.Count) {
             Remove-Item -LiteralPath $pending
             Write-Host '[恢复] 未找到业务提交，已清除标记；文件和暂存未修改，请核对后重新提交。'
@@ -73,23 +74,10 @@ try {
         }
         if($entry.commit -and $entry.commit -ne $hash[0]){throw '恢复记录与提交不一致，请人工核对。'}
         $entry.commit=$hash[0]
-        Write-Host "[标识] id=$($entry.id) agent_id=$($entry.agent_id) task_id=$($entry.task_id)"
-        Write-Host "[业务提交] $($entry.commit)"
         Save-Memory $entry
         exit 0
     }
     if(Test-Path -LiteralPath $pending){throw '请先执行 --recover，避免重复提交。'}
-    if (!$options.ContainsKey('--agent')) {
-        $options['--agent'] = if ($env:CODEX_THREAD_ID -match '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$') {
-            $env:CODEX_THREAD_ID
-        } else {
-            [guid]::NewGuid().ToString()
-        }
-    }
-    if (!$options.ContainsKey('--task')) { $options['--task'] = [guid]::NewGuid().ToString() }
-    foreach($key in '--agent','--task') {
-        if($options[$key] -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$'){throw "$key 需要字母、数字或 ._- 标识，不同 Agent 请使用不同 UUID。"}
-    }
     $message=[string]$options['--message']
     if(!$message.Trim() -or $message -match '[\r\n]'){throw '请提供单行改动和实际验证结果。'}
     if(!$files.Count){throw '必须通过 --files 指定具体文件。'}
@@ -107,15 +95,14 @@ try {
     if(!(Git --literal-pathspecs status --porcelain --untracked-files=all -- @paths)){
         Write-Host '[完成] 指定文件无改动，未提交或追加记忆。';exit 0
     }
-    $entry=[pscustomobject]@{id=[guid]::NewGuid().ToString();agent_id=$options['--agent'];task_id=$options['--task']
+    $last = Records | Where-Object { [string]$_.id -match '^[1-9][0-9]*$' } | Select-Object -Last 1
+    $entry=[pscustomobject]@{id=([long]$last.id + 1);base=(Git rev-parse HEAD)
         commit='';created=[datetime]::UtcNow.ToString('o');res=$message;files=$paths}
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
     Git --literal-pathspecs add -A -- @paths
-    Git --literal-pathspecs commit --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
+    Git --literal-pathspecs commit --quiet --only -m $message -m "Bili-Memory-ID: $($entry.id)" -- @paths
     $entry.commit=Git rev-parse HEAD
     [IO.File]::WriteAllText($pending,(ConvertTo-Json $entry -Depth 8),$utf8)
-    Write-Host "[标识] id=$($entry.id) agent_id=$($entry.agent_id) task_id=$($entry.task_id)"
-    Write-Host "[业务提交] $($entry.commit)"
     Save-Memory $entry
 } catch {
     Write-Host "[失败] $_"

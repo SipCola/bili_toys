@@ -21,4 +21,4 @@
 
 1. 修改完成后核对 `git status --short -- .` 和指定文件的差异，仅列出当前 Agent 负责的具体文件。文件有混合改动时先协调，不提交其他 Agent 的内容。
 2. 运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" --files "project/main.gd" "其他文件"`。文件相对本目录，包含新增和删除项，不接受目录；`--files` 必须放最后。不要手动编辑 `agent_mem.md`。
-3. 脚本先提交指定文件，再单独提交带 `id`、`agent_id`、`task_id` 和业务提交号的记忆，仅保留最新 5 条。报告业务和记忆提交号。记忆失败时执行 `.\agent_commit.cmd --no-pause --recover`，不要重复业务提交。无改动时不增加记录。
+3. 成功时报告脚本返回的 `ID`。失败时按提示处理。
