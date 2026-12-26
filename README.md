@@ -36,14 +36,13 @@ cd bili_toys
 
 > 给小球加入跳跃和落地反馈，用公共 Godot 验证并告诉我结果。
 
-`agent_commit.cmd` 仅提交当前 Agent 明确指定的文件。首次提交前配置 Git 用户名和邮箱，再从项目目录运行以下命令。
+`agent_commit.cmd` 仅提交当前 Agent 明确指定的文件。首次提交前配置 Git 用户名和邮箱，直接读取项目里的 `agent_mem.md` 查看进展。提交示例：
 
 ```powershell
-.\agent_commit.cmd --no-pause --start
-.\agent_commit.cmd --no-pause --message "调整小球跳跃，尚未运行验证" --files "project/main.gd"
+.\agent_commit.cmd --no-pause --message "调整小球跳跃，尚未运行验证" "project/main.gd"
 ```
 
-`--files` 放在最后，可列多个相对项目目录的具体文件，支持新增和已跟踪的删除项，不接受目录。脚本不会提交未列出的业务文件。多个 Agent 同时修改同一文件时，文件列表无法区分行的归属，需先协调或采用独立 Git worktree。
+提交说明后可列多个相对项目目录的具体文件，支持新增和已跟踪的删除项，不接受目录。脚本不会提交未列出的业务文件。多个 Agent 同时修改同一文件时，文件列表无法区分行的归属，需先协调或采用独立 Git worktree。
 
 提交成功后脚本显示一个数字编号，每个项目从 `ID=1` 开始，之后依次为 2、3、4。`agent_mem.md` 保留最近 5 条进展，按编号可查到提交说明和 Git 提交号。提交中断时按提示运行 `.\agent_commit.cmd --no-pause --recover`。
 

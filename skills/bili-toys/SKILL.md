@@ -23,9 +23,9 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 ## 项目记忆与提交
 
-在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。
+直接读取项目目录中的 `agent_mem.md` 了解最近进展。
 
-完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" --files "具体文件1" "具体文件2"`。文件相对项目目录，`--files` 放最后，不传目录。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
+完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果" "具体文件1" "具体文件2"`。提交说明后列出项目相对文件路径。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
 
 提交成功后报告脚本返回的编号，每个项目从 `ID=1` 开始，之后依次为 2、3、4。失败时按脚本提示处理。
 
