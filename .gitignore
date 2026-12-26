@@ -2,6 +2,7 @@
 /godot/*.exe
 /godot/editor_data/
 .godot/
+.agent_commit.pending.json
 
 # Local media library, private metadata, dependencies and model weights
 /assets_library/.venv/

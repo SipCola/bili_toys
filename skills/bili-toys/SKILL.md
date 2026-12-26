@@ -23,9 +23,11 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 ## 项目记忆与提交
 
-在项目目录运行 `.\agent_commit.cmd --no-pause --start` 获取已有摘要、近期记录和改动。完成修改并核对范围后执行 `.\agent_commit.cmd --no-pause "改动和实际验证结果"`。脚本会写入记忆并提交本项目全部改动，有无关改动时先告知用户。
+在项目目录执行 `.\agent_commit.cmd --no-pause --start` 读取进展和改动。为当前 Agent 和任务各生成一个 UUID，作为 `agent_id` 和 `task_id`，在工作期间及重试时复用。用记录中的标识核对工作归属，不能把标识当作文件内容归属的自动证明。
 
-需要压缩时按脚本指明的编号范围，将历史摘要与旧记录合并为 400 字以内的摘要，再执行 `.\agent_commit.cmd --no-pause --compress "累计摘要"`。脚本保留最新 5 条完整明细，编号不重置。按脚本输出报告提交号、验证结果和未完成事项，不把未验证的结果写成通过。
+完成后检查当前 Agent 负责文件的差异，运行 `.\agent_commit.cmd --no-pause --agent <agent_id> --task <task_id> --message "改动和实际验证结果" --files "具体文件1" "具体文件2"`。文件相对项目目录，`--files` 放最后，不传目录。同一文件有其他 Agent 的修改时先协调或使用独立 worktree。
+
+脚本先提交指定文件，再单独提交记忆。记忆保留最新 5 条，每条有唯一 `id`、`agent_id`、`task_id`、业务提交号和结果。不要手动编辑或压缩。若记忆写入失败，先执行 `.\agent_commit.cmd --no-pause --recover`，避免重复业务提交。锁忙时等其他 Agent 完成后重试。向用户报告两个提交号、实际验证结果和未完成事项。
 
 ## 识别与断点续处理
 
