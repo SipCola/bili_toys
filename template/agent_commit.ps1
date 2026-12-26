@@ -38,11 +38,17 @@ function Records {
 }
 function Save-Memory($entry) {
     $rows=@(Records)
-    $saved=$rows | Where-Object { $_.commit -eq $entry.commit } | Select-Object -Last 1
+    $shortCommit=$entry.commit.Substring(0,7)
+    $saved=$rows | Where-Object {
+        $_.commit -eq $entry.commit -or ($_.id -eq $entry.id -and $_.commit -eq $shortCommit)
+    } | Select-Object -Last 1
     if ($saved) { $entry.id=$saved.id }
     else { $entry.id=1L + [long]($rows | Select-Object -Last 1).id }
     $rows=@($rows | Where-Object { $_.id -ne $entry.id })
     $rows=@(@($rows+($entry | Select-Object id,res,commit)) | Select-Object -Last 5)
+    foreach ($row in $rows) {
+        if ($row.commit -match '^[0-9a-f]{8,}$') { $row.commit=$row.commit.Substring(0,7) }
+    }
     $json=ConvertTo-Json -InputObject $rows -Depth 8
     $fence=([string][char]96)*3
     $body="# 项目进展`n`n保留最新 5 条。commit 指向业务提交。`n`n"+$fence+"json`n"+$json+"`n"+$fence+"`n"
