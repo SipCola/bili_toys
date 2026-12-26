@@ -9,10 +9,14 @@ description: 在 Windows 上使用 SipCola/bili_toys 创建 Godot 游戏项目�
 
 若只有本 Skill，用户要求首次部署时，将 [仓库](https://github.com/SipCola/bili_toys) 克隆到用户选定的空目录，按仓库的 `README.md` 操作。已有工作区直接复用，避免覆盖已有项目。只需重建快捷方式时执行 `.\init.cmd --icons`。
 
+## 获取公共 Skill
+
+在仓库根目录或具体项目目录运行 `.\agent_skill.cmd list` 查看公共 Skill 的名称和用途，运行 `.\agent_skill.cmd get <名称>` 读取所需正文。按需获取并遵循输出，不直接读取公共 Skill 文件。输出包含源文件位置和参考文件的路径基准，附带资源按任务需要再读取或运行，命令不会自动执行它们。项目入口依赖上一级公共目录，Harness 需要具有相应访问权限。
+
 ## 根据任务选择入口
 
 - **创建项目**　在根目录运行 `.\create_project.cmd "项目名"`。进入新目录后读取该项目的 `AGENTS.md`，开始任务、验证 Godot 工程和提交时遵循其中的规则。
-- **发布项目**　当用户决定发布、上线、提交审核、更新线上版本或表达类似意图时，先读取并遵循 [Bili Toys 发布规则](../blilitoy-publish-rules/SKILL.md)，按其中的存档、加载界面、排行榜、活动奖励、页面适配和打包规则执行。
+- **发布项目**　当用户决定发布、上线、提交审核、更新线上版本或表达类似意图时，在项目目录执行 `.\agent_skill.cmd get blilitoy-publish-rules`，遵循返回的存档、加载界面、排行榜、活动奖励、页面适配和打包规则。
 - **导入文件或多个目录**　在根目录运行 `.\assets_library\agent_assets.cmd add "目录 A" "目录 B"`。只处理用户指定的路径。报告新增、重复、跳过和失败项，保留原件。若素材已由网页导入，直接处理队列。
 - **检索与取用**　从具体项目目录运行 `.\agent_assets.cmd search "自然语言描述" --limit 5`，按需要加 `--type`、`--tag`、`--emotion` 或 `--unused`。用 `info 素材ID` 核实内容和使用情况。确认合适后运行 `.\agent_assets.cmd get 素材ID --target project/art`，根据任务选择目标目录。仅在用户要求制作宣传素材时写入 `promo/`。
 

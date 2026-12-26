@@ -38,6 +38,20 @@ cd bili_toys
 
 `agent_commit.cmd` 会把本项目的修改和工作记录一起提交到本地 Git。首次提交前请配置 Git 用户名和邮箱。同步前可运行 `git status` 和 `git log -3 --oneline` 查看仓库状态。
 
+### 在项目中获取公共 Skill
+
+新项目自带 `agent_skill.cmd`。在项目目录内运行以下命令，AI 就能从终端输出读取公共 Skill，无需直接打开上一级的 Skill 文件。
+
+```powershell
+.\agent_skill.cmd list
+.\agent_skill.cmd get bili-toys
+.\agent_skill.cmd get blilitoy-publish-rules
+```
+
+`list` 显示可用 Skill 的名称和用途，`get <名称>` 输出正文、源文件位置及相对参考文件的路径基准。根据任务按需获取，发布项目时先获取 `blilitoy-publish-rules`。仓库根目录也支持相同命令。
+
+项目入口调用上一级仓库的公共脚本，Harness 仍需获得该公共目录的访问权限。仅上传单个项目文件夹到云端无法调用本机的公共 Skill。参考文件或附带脚本需要按输出位置另行读取或运行，`get` 不会自动执行它们。
+
 ## 批量导入和审核
 
 1. 打开素材库，点击「导入文件夹」或把**多个文件夹和文件一起拖入页面**。窗口按后缀自动统计图片、视频、音效、音乐和模型。确认后点击「开始导入」。WAV、OGG、OPUS 默认归为音效，MP3、FLAC、M4A、AAC、WMA 默认归为音乐。音频用途不能仅凭后缀确定，可在导入时批量调整或在审核时逐条修改。
@@ -75,6 +89,8 @@ cd ".\弹跳小球"
 ## 通过 GitHub 分享 Skill
 
 仓库内的 [Bili Toys Skill](skills/bili-toys/SKILL.md) 包含项目创建、文件夹导入、识别送审、检索与取用的操作说明。朋友可直接让 AI 读取这个文件，或把整个 [skills/bili-toys](skills/bili-toys) 目录复制到支持 Skill 的工具中。例如，Codex 用户可以复制到 `%USERPROFILE%\.codex\skills\bili-toys\`，再在新会话中使用 `$bili-toys`。只安装 Skill 不会安装程序，首次使用仍需克隆仓库并初始化。
+
+也可以直接分享 [GitHub Skill 链接](https://github.com/SipCola/bili_toys/blob/main/skills/bili-toys/SKILL.md)。克隆仓库后，具体项目统一通过 `agent_skill.cmd list` 和 `agent_skill.cmd get <名称>` 获取公共 Skill；本地安装的 Skill 作为工作流入口，命令输出提供仓库中的当前版本。
 
 > 使用 $bili-toys，在当前工作区创建「星际快递」，搜索适合起飞的音效，列出候选给我挑。
 
