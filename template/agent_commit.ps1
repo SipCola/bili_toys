@@ -58,6 +58,9 @@ try {
         } else {
             Write-Host '[项目] 工作区干净。'
         }
+        if (Test-Path -LiteralPath 'project.godot') {
+            Write-Host '[Godot] 修改游戏后运行 .\agent_godot.cmd test 验证，其他操作见 .\agent_godot.cmd help。'
+        }
         if ($count -ge 30) { Show-Reminder }
         exit 0
     }
