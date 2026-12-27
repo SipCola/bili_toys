@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent
 web = root/'project/web'
 out = root/'release/toy'
 package = out.parent/'BlockGunner-Toy.zip'
-config = dict(args=[], canvasResizePolicy=1, executable='index', focusCanvas=False,
+config = dict(args=[], canvasResizePolicy=2, executable='index', focusCanvas=False,
               gdextensionLibs=[], ensureCrossOriginIsolationHeaders=False,
               fileSizes={name:(out/name).stat().st_size for name in ('index.pck','index.wasm')})
 files = ['index.js','index.wasm','index.pck','index.audio.worklet.js','index.audio.position.worklet.js']

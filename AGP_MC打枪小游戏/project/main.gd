@@ -124,7 +124,34 @@ func _ready() -> void:
 	_make_title()
 	ui.game = self
 	add_child(ui)
+	if OS.has_feature("web") and host:
+		get_viewport().size_changed.connect(_resize_hud)
+		_resize_hud()
 	_switch(Mode.TITLE)
+
+
+func _resize_hud() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var ratio := screen / Vector2(maxf(1,host.cssWidth), maxf(1,host.cssHeight))
+	var origin := Vector2(host.safeLeft,host.safeTop) * ratio
+	var end := screen - Vector2(host.safeRight,host.safeBottom) * ratio
+	if end.x <= origin.x or end.y <= origin.y:
+		return
+	var bounds := Rect2(origin,end-origin)
+	if bounds != ui.safe_bounds:
+		ui.layout(bounds)
+		if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+			_frame_field()
+
+
+func _frame_field() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var units := 21.0 / (720.0 * ui.scale.y)
+	camera.size = screen.y * units
+	camera.position = Vector3(0,22,19)
+	camera.look_at(Vector3(0,0,-0.8))
+	var shift := (ui.safe_bounds.get_center() - screen * 0.5) * units
+	camera.position += (camera.basis.y * shift.y - camera.basis.x * shift.x)
 
 
 func _save() -> void:
@@ -186,9 +213,7 @@ func _switch(next: Mode) -> void:
 	farm.environment.fog_depth_end = 76 if tactical else 62
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL if tactical else Camera3D.PROJECTION_PERSPECTIVE
 	if tactical:
-		camera.size = 21.0
-		camera.position = Vector3(0, 22, 19)
-		camera.look_at(Vector3(0, 0, -0.8))
+		_frame_field()
 	elif display_set.visible:
 		camera.position = Vector3(-2, 1.48, 8.6)
 		camera.rotation = Vector3(-0.058, 0, 0)
@@ -312,9 +337,10 @@ func _touch(event: InputEventScreenTouch) -> void:
 			else:
 				_plant(slot)
 	elif mode == Mode.FPS:
-		if pos.distance_to(PAD) <= 155 and not fingers.values().has("move"):
+		var movement := ui.local_point(pos) + Vector2(ui.extra,0) - PAD
+		if movement.length() <= 155 and not fingers.values().has("move"):
 			fingers[id] = "move"
-			stick = ((pos - PAD) / 93.0).limit_length()
+			stick = (movement / 93.0).limit_length()
 		else:
 			fingers[id] = "look"
 
@@ -330,7 +356,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		match fingers.get(event.index, ""):
 			"move":
-				stick = ((event.position - PAD) / 93.0).limit_length()
+				stick = ((ui.local_point(event.position) + Vector2(ui.extra,0) - PAD) / 93.0).limit_length()
 			"look", "fire":
 				var factor := sensitivity_scale * (0.002 if aiming else 0.0036)
 				var motion: Vector2 = event.position - last_touch[event.index]
@@ -478,6 +504,8 @@ func _remove(slot: int, destroyed := false) -> void:
 func _process(delta: float) -> void:
 	if host and host.dirty:
 		host.dirty = false
+		if OS.has_feature("web"):
+			_resize_hud()
 		best = int(host.best)
 		muted = host.muted
 		sensitivity_scale = host.sensitivity

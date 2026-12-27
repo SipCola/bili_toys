@@ -1,5 +1,5 @@
 extends Control
-## All input rectangles and interface art share the 1280 x 720 design space.
+## Scale the 1280x720 HUD inside the safe area. Expand both edges on wide screens.
 const INK := Color("102039")
 const BASE := Color("14263bef")
 const BLUE := Color("243f5c")
@@ -26,6 +26,34 @@ var font: Font = preload("res://hud.ttf")
 var heavy := FontVariation.new()
 var buttons: Dictionary[String, Rect2] = {}
 var mouse := Vector2.ZERO
+var extra := 0.0
+var offset_x := 0.0
+var safe_bounds := Rect2(0,0,1280,720)
+
+
+func layout(bounds: Rect2) -> void:
+	safe_bounds = bounds
+	var unit := minf(bounds.size.x / 1280.0, bounds.size.y / 720.0)
+	scale = Vector2.ONE * unit
+	position = bounds.get_center() - Vector2(640,360) * unit
+	extra = maxf(0.0, bounds.size.x / unit * 0.5 - 640.0)
+	buttons.clear()
+	queue_redraw()
+
+
+func local_point(point: Vector2) -> Vector2:
+	return (point - position) / scale
+
+
+func _shift(x: float) -> void:
+	offset_x = x
+	mouse = local_point(get_viewport().get_mouse_position()) - Vector2(x,0)
+	draw_set_transform(Vector2(x,0))
+
+
+func _register(key: String, rect: Rect2) -> void:
+	rect.position.x += offset_x
+	buttons[key] = rect
 
 
 func _ready() -> void:
@@ -39,8 +67,13 @@ func _ready() -> void:
 
 
 func button_at(pos: Vector2) -> String:
+	pos = local_point(pos)
 	for key in buttons:
-		if buttons[key].has_point(pos):
+		var rect := buttons[key]
+		if key in ["aim","fire","jump"]:
+			if rect.get_center().distance_to(pos) <= rect.size.x * 0.5:
+				return key
+		elif rect.has_point(pos):
 			return key
 	return ""
 
@@ -76,7 +109,11 @@ func _fade(from: float, to: float, strength: float) -> void:
 	var a := Color("06142c")
 	a.a = strength
 	var b := Color(a, 0)
-	draw_polygon(PackedVector2Array([Vector2(from,0),Vector2(to,0),Vector2(to,720),Vector2(from,720)]),
+	# Decorative shading, unlike controls, extends behind the host chrome.
+	var start := local_point(Vector2.ZERO)
+	var end := local_point(get_viewport_rect().size)
+	from = (start.x if from < to else end.x) - offset_x
+	draw_polygon(PackedVector2Array([Vector2(from,start.y),Vector2(to,start.y),Vector2(to,end.y),Vector2(from,end.y)]),
 		PackedColorArray([a,b,b,a]))
 
 
@@ -93,7 +130,7 @@ func _sun(x: float, y: float, u: float) -> void:
 
 
 func _button(key: String, r: Rect2, label: String, px: int, gold := false, play := false) -> void:
-	buttons[key] = r
+	_register(key, r)
 	var hover := r.has_point(mouse)
 	var rect := r
 	if hover:
@@ -117,7 +154,7 @@ func _button(key: String, r: Rect2, label: String, px: int, gold := false, play 
 
 func _sound_button() -> void:
 	var r := Rect2(1192, 27, 58, 54)
-	buttons["sound"] = r
+	_register("sound",r)
 	_plate(r, BLUE if r.has_point(mouse) else BASE)
 	_box(1205, 50, 6, 10, WHITE)
 	for i in 3:
@@ -133,6 +170,7 @@ func _sound_button() -> void:
 
 
 func _title() -> void:
+	_shift(-extra)
 	_fade(0, 750, 0.76)
 	# Offset layers give the block lettering a dark extrusion.
 	var first := "方块"
@@ -152,11 +190,12 @@ func _title() -> void:
 	_button("help", Rect2(129,538,356,63), "玩法说明", 23)
 	if game.best > 0:
 		_text("最高分   %06d" % game.best, 307, 652, 20, WHITE, 5)
+	_shift(extra)
 	_sound_button()
 
 
 func _help() -> void:
-	_box(0,0,1280,720,Color("071829a9"))
+	draw_rect(Rect2(local_point(Vector2.ZERO),get_viewport_rect().size / scale),Color("071829a9"))
 	_plate(Rect2(256,70,768,580), BLUE, INK, 7)
 	_text("守住农场",640,136,42,GOLD,5,0,true)
 	_text("击退三波僵尸。僵尸越过蓝线会扣除农场生命。",640,194,23)
@@ -176,6 +215,7 @@ func _help() -> void:
 
 
 func _status() -> void:
+	_shift(-extra)
 	_plate(Rect2(24,22,279,67))
 	_pixel([".......","..ooo..",".oyhyo.","oyyyyyo","owowowo","owokowo","oookooo"],41,36,5)
 	_text("农场", 88, 43, 19, WHITE, 0, -1)
@@ -187,6 +227,7 @@ func _status() -> void:
 	_plate(Rect2(315,22,147,67))
 	_sun(347,55,4)
 	_text(str(game.sun),410,54,28,GOLD,0,0,true)
+	_shift(0)
 	_plate(Rect2(500,22,280,67))
 	if game.live:
 		_text("第 %d / 3 波" % (game.wave+1),522,44,20,WHITE,0,-1)
@@ -197,6 +238,7 @@ func _status() -> void:
 		_box(522,63,236.0*done/total,9,GOLD)
 	else:
 		_text("第 %d / 3 波    布防中" % (game.wave+1),640,55,23,WHITE,0,0,true)
+	_shift(extra)
 	_plate(Rect2(981,22,192,67))
 	_text("得分",1000,54,19,LIGHT,0,-1)
 	_text("%06d" % game.score,1153,54,26,WHITE,0,1,true)
@@ -205,7 +247,7 @@ func _status() -> void:
 		_text("得分 ×3",880,54,27,GOLD,0,0,true)
 	if game.mode == game.Mode.BUILD or game.mobile:
 		var p := Rect2(1186,22,70,67)
-		buttons["pause"] = p
+		_register("pause",p)
 		_plate(p, BLUE if p.has_point(mouse) else BASE)
 		_box(1209,42,8,27,WHITE)
 		_box(1225,42,8,27,WHITE)
@@ -215,13 +257,15 @@ func _status() -> void:
 
 
 func _build() -> void:
-	_fade(0,344,0.55)
+	_shift(extra)
 	_fade(1280,966,0.55)
+	_shift(-extra)
+	_fade(0,344,0.55)
 	_text("选择植物",31,144,25,WHITE,6,-1,true)
 	for i in 3:
 		var y := 178 + i * 113
 		var r := Rect2(26,y,270,100)
-		buttons[str(i)] = r
+		_register(str(i),r)
 		var chosen: bool = i == game.selected and not game.shovel
 		var can: bool = game.sun >= game.COST[i]
 		_plate(r, BLUE if chosen or r.has_point(mouse) else BASE, GOLD if chosen else INK,5)
@@ -238,8 +282,9 @@ func _build() -> void:
 	else:
 		_text("左键种植  ·  右键铲除", 160,547,19,WHITE,5)
 		_text("铲除返还一半阳光", 160,578,17,LIGHT,5)
+	_shift(0)
 	for slot in 15:
-		var c: Vector2 = game.camera.unproject_position(game.slot_pos(slot))
+		var c: Vector2 = local_point(game.camera.unproject_position(game.slot_pos(slot)))
 		var hover: bool = slot == game.hovered
 		var can: bool = game.sun >= game.COST[game.selected]
 		if hover:
@@ -260,6 +305,7 @@ func _build() -> void:
 				draw_polyline(PackedVector2Array([Vector2(x-16,m-7),Vector2(x,m+3),Vector2(x+16,m-7)]),INK,10)
 				draw_polyline(PackedVector2Array([Vector2(x-16,m-7),Vector2(x,m+3),Vector2(x+16,m-7)]),RED,6)
 	_text("农 场 防 线",640,661,20,WHITE,5,0,true)
+	_shift(extra)
 	if game.live:
 		_plate(Rect2(1001,153,251,137))
 		_text("战斗中 · 0.3 倍速",1126,193,23,GOLD,0,0,true)
@@ -274,7 +320,7 @@ func _build() -> void:
 
 
 func _fps() -> void:
-	var center := Vector2(640,360)
+	var center := local_point(get_viewport_rect().size * 0.5)
 	var gap: float = (5.0 if game.aiming else 8.0) + game.kick*330
 	for dir in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(center + dir*gap,center + dir*(gap+10),INK,6)
@@ -283,29 +329,36 @@ func _fps() -> void:
 			var a: Vector2 = dir.rotated(PI/4.0)
 			draw_line(center + a*13,center + a*24,INK,6)
 			draw_line(center + a*14,center + a*23,GOLD if game.critical else WHITE,4)
-	_box(638,358,4,4,WHITE)
+	_box(center.x-2,center.y-2,4,4,WHITE)
+	_shift(-extra)
 	if game.mobile:
 		var pad: Vector2 = game.PAD
 		draw_circle(pad,108,Color("10203986"))
 		draw_circle(pad,104,Color("c8faffb0"),false,5)
 		draw_circle(pad + game.stick * 75,43,Color("ffda54cb") if game.stick.length()>0.91 else Color("e2f5ffc8"))
 		_button("build",Rect2(35,274,154,78),"布防",28)
-		_pad("aim","开镜",Vector2(1150,252),53,game.aiming)
-		_pad("fire","开火",Vector2(1124,426),82,game.firing)
-		_pad("reload","换弹",Vector2(946,594),57,game.reload_time>0)
-		_pad("jump","跳跃",Vector2(926,393),54,false)
+		_shift(extra)
+		_pad("aim","开镜",Vector2(1164,215),55,game.aiming)
+		_pad("fire","开火",Vector2(1120,426),90,game.firing)
+		_pad("jump","跳跃",Vector2(885,575),56,false)
+		_register("reload",Rect2(983,584,272,108))
+		_plate(Rect2(983,597,272,93),BLUE if game.reload_time>0 else BASE)
+		_text("换弹",1034,642,25,GOLD,0,0,true)
+		_box(1076,617,3,54,LIGHT)
 	else:
 		_plate(Rect2(25,620,213,69))
 		_plate(Rect2(37,632,65,43),LIGHT,BLUE,3)
 		_text("Tab",69,653,21,INK,0,0,true)
 		_text("切换布防",165,654,22,WHITE)
-	_plate(Rect2(1049,606,206,84))
-	for i in 3:
-		_box(1072+11*i,637,8,24,GOLD)
-		_box(1074+11*i,631,4,6,GOLD)
-		_box(1072+11*i,663,8,4,GOLD)
+		_shift(extra)
+		_plate(Rect2(1049,606,206,84))
+		for i in 3:
+			_box(1072+11*i,637,8,24,GOLD)
+			_box(1074+11*i,631,4,6,GOLD)
+			_box(1072+11*i,663,8,4,GOLD)
 	_text("%02d" % game.ammo,1147,647,42,RED if game.ammo < 6 else WHITE,0,0,true)
 	_text("/ 24",1212,654,22,LIGHT)
+	_shift(0)
 	if game.reload_time > 0:
 		_text("换弹中",640,414,18,WHITE,4)
 		_box(580,435,120,8,INK)
@@ -324,7 +377,7 @@ func _fps() -> void:
 
 
 func _pad(key: String, label: String, at: Vector2, radius: float, active: bool) -> void:
-	buttons[key] = Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2)
+	_register(key,Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2))
 	draw_circle(at,radius,Color("102039aa") if not active else Color("bc6b15d0"))
 	draw_circle(at,radius-4,GOLD if key == "fire" or active else LIGHT,false,4)
 	_text(label,at.x,at.y,33 if key == "fire" else 25,WHITE,3,0,true)
@@ -337,18 +390,22 @@ func _markers() -> void:
 		if cam.is_position_behind(pos):
 			continue
 		if e.health < e.maximum or e.kind == 2:
-			_bar(cam.unproject_position(pos), float(e.health)/e.maximum, RED, 84 if e.boss else 47)
+			_bar(local_point(cam.unproject_position(pos)), float(e.health)/e.maximum, RED, 84 if e.boss else 47)
 	for p in game.plants.values():
 		var top: Vector3 = p.skin.position + Vector3.UP * 1.49
 		if not cam.is_position_behind(top) and p.health < game.PLANT_HP[p.kind]:
-			_bar(cam.unproject_position(top), float(p.health)/game.PLANT_HP[p.kind], GREEN, 48)
+			_bar(local_point(cam.unproject_position(top)), float(p.health)/game.PLANT_HP[p.kind], GREEN, 48)
 	for n in game.notices:
 		if not cam.is_position_behind(n.pos):
-			var v := cam.unproject_position(n.pos)
-			_text(n.text,v.x,v.y - 18 - (0.75-n.life)*51,20,n.color,5,0,true)
+			var v := local_point(cam.unproject_position(n.pos))
+			v.y -= 18 + (0.75-n.life)*51
+			if safe_bounds.grow(-48 * scale.x).has_point(position + v * scale):
+				_text(n.text,v.x,v.y,20,n.color,5,0,true)
 
 
 func _bar(pos: Vector2, ratio: float, color: Color, width: float) -> void:
+	if not safe_bounds.grow(-0.55 * width * scale.x).has_point(position + pos * scale):
+		return
 	var left := roundf(pos.x - width*0.5)
 	_box(left-2,pos.y-2,width+4,9,INK)
 	_box(left,pos.y,width*ratio,5,color)
@@ -372,7 +429,7 @@ func _modal() -> void:
 
 
 func _draw() -> void:
-	mouse = get_viewport().get_mouse_position()
+	_shift(0)
 	buttons.clear()
 	match game.mode:
 		game.Mode.TITLE: _title()
@@ -382,12 +439,14 @@ func _draw() -> void:
 				_modal()
 		_:
 			if game.hurt > 0:
-				draw_rect(Rect2(0,0,1280,720),Color(1,0.2,0.1,game.hurt),false,34)
+				draw_rect(Rect2(local_point(Vector2.ZERO),get_viewport_rect().size / scale),Color(1,0.2,0.1,game.hurt),false,34)
 			if game.mode == game.Mode.BUILD:
 				_build()
 			else:
 				_fps()
+			_shift(0)
 			_markers()
 			_status()
+			_shift(0)
 			if game.message_time > 0:
 				_text(game.message,640,177,24,GOLD,6,0,true)

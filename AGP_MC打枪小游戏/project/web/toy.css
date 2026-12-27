@@ -1,15 +1,16 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 body{margin:0;background:#09172b;color:#f8faff;overflow:hidden;font:700 16px "Microsoft YaHei",sans-serif}
 [hidden]{display:none!important}
-#safe,#stage,section,#canvas,#bar{position:absolute;inset:0}
-#safe{overflow:hidden;container-type:size}
-#stage{margin:auto;width:min(100cqw,177.7778cqh);height:min(56.25cqw,100cqh);container-type:size}
+#safe,section,#canvas,#bar{position:absolute;inset:0}
+#safe{container-type:size;pointer-events:none}
+section{pointer-events:auto;inset:var(--bleed,0);padding:var(--insets,0)}
+
 #canvas{width:100%!important;height:100%!important;outline:none;touch-action:none}
-#bar{pointer-events:none;display:flex;align-items:start;padding:1.9cqw 7.7cqw 0 2.1cqw;gap:.8cqw}
+#bar{pointer-events:none;display:flex;align-items:start;--u:min(1cqw,1.77778cqh);height:calc(56.25 * var(--u));margin:auto;padding:calc(1.9 * var(--u)) calc(7.7 * var(--u)) 0 calc(2.1 * var(--u));gap:calc(.8 * var(--u))}
 button{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;background:#295074;border:.16em solid #0b1a30;box-shadow:inset 0 .14em #ffffff29,inset 0 -.19em #0003,0 .15em #0b1a30;padding:.47em .95em;min-height:2.55em;touch-action:manipulation;white-space:nowrap}
 button:active{transform:translateY(2px)}
 button:disabled{cursor:default;color:#a1e8bd;background:#1d4049}
-#bar button{font-size:1.93cqw;height:5.1cqw;padding:.26em .8em}
+#bar button{font-size:calc(1.93 * var(--u));height:calc(5.1 * var(--u));padding:.26em .8em}
 #bar button:first-child{margin-right:auto;display:flex;align-items:center;gap:.5em}
 img{height:1.9em;width:1.9em;object-fit:cover;vertical-align:middle}
 section{background:#061329ad;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,min(2.4cqw,4.4cqh),24px);overflow:auto;overscroll-behavior:contain}
@@ -53,3 +54,6 @@ h1{font-size:3.4em;letter-spacing:.04em}
 #panel[data-page="events"] p,#panel[data-page="rank"] p{padding:.8em 0}
 #panel[data-page="events"] p.wait:before,#panel[data-page="rank"] p.wait:before{content:"";display:inline-block;border:3px solid #39637d;border-top-color:#ffda54;width:.8em;height:.8em;border-radius:50%;margin-right:.6em;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+#bar .exit{padding:0;width:calc(5.1 * var(--u));display:grid;place-items:center}
+.exit svg{width:59%;height:59%;stroke:currentColor;stroke-width:2.6;fill:none}

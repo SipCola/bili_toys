@@ -73,6 +73,22 @@ func run():
 	check(game.host.won and game.host.best==3450 and game.host.result==3450,"triple life bonus")
 	game._reset()
 	check(game.sun==500 and game.score==0, "replay without stacking")
+	# Wide phone with asymmetric cutouts. Keep touch zones and the field aligned.
+	var bounds := Rect2(80,52,1590,620)
+	game.ui.layout(bounds)
+	game._frame_field()
+	for i in 15:
+		var projected := game.camera.unproject_position(game.slot_pos(i))
+		check(bounds.has_point(projected) and game._slot_under(projected)==i,"wide slot %d" % i)
+	game._go()
+	var pad := game.ui.position + (Game.PAD - Vector2(game.ui.extra,0)) * game.ui.scale
+	touch(0,pad + Vector2.RIGHT * 85)
+	check(game.stick.x > 0.9,"wide stick")
+	var fire := Vector2(1120 + game.ui.extra,426)
+	game.ui.buttons["fire"] = Rect2(fire-Vector2(90,90),Vector2(180,180))
+	var target := game.ui.position + fire * game.ui.scale
+	check(game.ui.button_at(target)=="fire","wide fire")
+	check(game.ui.button_at(target + Vector2(85,85)*game.ui.scale)=="","round dead corners")
 	game.queue_free()
 	await process_frame
 	print("Touch and rewards: %d failures" % errors)

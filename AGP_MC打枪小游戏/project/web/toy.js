@@ -25,6 +25,7 @@ try{
 }catch{}
 let data=clean(local);
 const bridge=window.farmToy={
+  cssWidth:innerWidth,cssHeight:innerHeight,safeLeft:0,safeTop:0,safeRight:0,safeBottom:0,
   touch:navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches,
   blocked:true, command:'', pauseRequested:false, dirty:true,
   saveGame(best,muted){data.best=best; data.muted=muted; save()},
@@ -87,7 +88,8 @@ function home(){
   bridge.blocked=!portrait.hidden;
   const exit=(immersed||uncertain)?btn('退出沉浸','exit'):'';
   if(mode==='TITLE'){
-    bar.innerHTML=btn(avatar(profile?.avatar)+'枪皮','skins')+btn('活动','events','gold')+btn('榜单','rank')+exit;
+    bar.innerHTML=btn(avatar(profile?.avatar)+'枪皮','skins')+btn('活动','events','gold')+btn('榜单','rank')+
+      (exit?'<button class="exit" data-act="exit" aria-label="退出沉浸" title="退出沉浸"><svg viewBox="0 0 24 24"><path d="M2 9h7V2M15 2v7h7M22 15h-7v7M9 22v-7H2"/></svg></button>':'');
   }else if(mode==='PAUSE'){
     show('pause','已暂停','<div class="center">防线已冻结，继续后恢复战斗</div><footer>'+btn('继续游戏','resume','gold')+btn('操作设置','settings')+'</footer><footer>'+btn('重新开始','start')+btn('返回主菜单','home')+exit+'</footer>',false);
   }else if(mode==='END'){
@@ -103,7 +105,11 @@ function pause(){
 function container(state){
   app=true;
   const {top=0,left=0,right=0,bottom=0}=state.safeArea||{};
-  safe.style.inset=[top,right,bottom,left].map(n=>n+'px').join(' ');
+  Object.assign(bridge,{safeLeft:left,safeTop:top,safeRight:right,safeBottom:bottom,dirty:true});
+  const insets=[top,right,bottom,left];
+  safe.style.inset=insets.map(n=>n+'px').join(' ');
+  safe.style.setProperty('--insets',safe.style.inset);
+  safe.style.setProperty('--bleed',insets.map(n=>-n+'px').join(' '));
   if((immersed||uncertain)&&!state.immersive&&state.orientation==='portrait') exited=true;
   if(state.immersive) uncertain=false;
   immersed=!!state.immersive;
@@ -318,6 +324,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('blur',pause);
 window.addEventListener('resize',()=>{
+  Object.assign(bridge,{cssWidth:innerWidth,cssHeight:innerHeight,dirty:true});
   if(app) sdk.getContainerState().then(container).catch(()=>{});
 });
 function setupSDK(){
