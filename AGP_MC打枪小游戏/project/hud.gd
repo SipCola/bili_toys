@@ -27,7 +27,7 @@ var heavy := FontVariation.new()
 var buttons: Dictionary[String, Rect2] = {}
 var mouse := Vector2.ZERO
 var extra := 0.0
-var offset_x := 0.0
+var draw_offset := Vector2.ZERO
 var safe_bounds := Rect2(0,0,1280,720)
 
 
@@ -45,14 +45,14 @@ func local_point(point: Vector2) -> Vector2:
 	return (point - position) / scale
 
 
-func _shift(x: float) -> void:
-	offset_x = x
-	mouse = local_point(get_viewport().get_mouse_position()) - Vector2(x,0)
-	draw_set_transform(Vector2(x,0))
+func _shift(x: float, y := 0.0) -> void:
+	draw_offset = Vector2(x,y)
+	mouse = local_point(get_viewport().get_mouse_position()) - draw_offset
+	draw_set_transform(draw_offset)
 
 
 func _register(key: String, rect: Rect2) -> void:
-	rect.position.x += offset_x
+	rect.position += draw_offset
 	buttons[key] = rect
 
 
@@ -112,7 +112,7 @@ func _fade(from: float, to: float, strength: float) -> void:
 	# Decorative shading, unlike controls, extends behind the host chrome.
 	var start := local_point(Vector2.ZERO)
 	var end := local_point(get_viewport_rect().size)
-	from = (start.x if from < to else end.x) - offset_x
+	from = (start.x if from < to else end.x) - draw_offset.x
 	draw_polygon(PackedVector2Array([Vector2(from,start.y),Vector2(to,start.y),Vector2(to,end.y),Vector2(from,end.y)]),
 		PackedColorArray([a,b,b,a]))
 
@@ -215,7 +215,10 @@ func _help() -> void:
 
 
 func _status() -> void:
-	_shift(-extra)
+	# On phones the rightmost score can sit under the capsule. Anchor the row
+	# to the physical top edge while retaining the horizontal cutout insets.
+	var dy := local_point(Vector2.ZERO).y + 12.0 - 22.0 if game.mobile else 0.0
+	_shift(-extra,dy)
 	_plate(Rect2(24,22,279,67))
 	_pixel([".......","..ooo..",".oyhyo.","oyyyyyo","owowowo","owokowo","oookooo"],41,36,5)
 	_text("农场", 88, 43, 19, WHITE, 0, -1)
@@ -227,7 +230,7 @@ func _status() -> void:
 	_plate(Rect2(315,22,147,67))
 	_sun(347,55,4)
 	_text(str(game.sun),410,54,28,GOLD,0,0,true)
-	_shift(0)
+	_shift(0,dy)
 	_plate(Rect2(500,22,280,67))
 	if game.live:
 		_text("第 %d / 3 波" % (game.wave+1),522,44,20,WHITE,0,-1)
@@ -238,7 +241,7 @@ func _status() -> void:
 		_box(522,63,236.0*done/total,9,GOLD)
 	else:
 		_text("第 %d / 3 波    布防中" % (game.wave+1),640,55,23,WHITE,0,0,true)
-	_shift(extra)
+	_shift(extra,dy)
 	# Keep the noninteractive score nearest the host capsule. All plates share a baseline.
 	if game.multiplier > 1:
 		_plate(Rect2(798,22,104,67),INK,GOLD)
