@@ -102,7 +102,31 @@ function home(){
 function pause(){
   if(mode==='BUILD'||mode==='FPS'){bridge.pauseRequested=true;bridge.dirty=true}
 }
+let screenState=null;
+function renderScreenState(){
+  const readout=$('screenState');
+  if(!readout) return;
+  if(!screenState){
+    readout.textContent='尚未收到 B 站 App 的屏幕状态';
+    return;
+  }
+  const {orientation,immersive,safeArea={}}=screenState;
+  const direction={landscape:'横屏',portrait:'竖屏'}[orientation]||'方向未知';
+  const modeText=immersive===true?'已开启':immersive===false?'已关闭':'未确认';
+  readout.textContent=direction+' · 沉浸'+modeText+'　安全区 上 '+(safeArea.top??'—')+' / 下 '+(safeArea.bottom??'—')+' px';
+}
+async function readScreen(){
+  const before=screenState;
+  try{
+    const result=await timed(sdk.getContainerState(),3000);
+    if(before===screenState) container(result);
+  }catch{
+    if(before===screenState && $('screenState')) $('screenState').textContent='屏幕状态读取失败，请重试';
+  }
+}
 function container(state){
+  screenState=state;
+  renderScreenState();
   app=true;
   const {top=0,left=0,right=0,bottom=0}=state.safeArea||{};
   Object.assign(bridge,{safeLeft:left,safeTop:top,safeRight:right,safeBottom:bottom,dirty:true});
@@ -124,8 +148,9 @@ async function switchMode(on){
   try{
     await timed(sdk.setContainerMode({orientation:on?'landscape':'portrait',immersive:on}),4000);
     await wait(750);
-    if(immersed!==on||uncertain) container(await timed(sdk.getContainerState(),3000));
-    if(immersed!==on) throw Error('timeout');
+    const matches=()=>immersed===on && screenState?.orientation===(on?'landscape':'portrait');
+    if(!matches()||uncertain) await readScreen();
+    if(!matches()) throw Error('timeout');
   }catch{
     if(on&&!immersed){uncertain=true;if(ready&&!page) home()}
     notice('未确认切换成功，可重试或使用系统导航')
@@ -137,7 +162,7 @@ async function setupContainer(){
     if(!await timed(sdk.isSupport('setContainerMode'),2500)) return;
     sdk.onContainerChange(container);
     container(await timed(sdk.getContainerState()));
-    if(!immersed&&!exited) switchMode(true);
+    if(!exited&&(!immersed||screenState.orientation!=='landscape')) switchMode(true);
   }catch{}
 }
 $('back').onclick=()=>switchMode(true);
@@ -243,7 +268,9 @@ function skins(){
   show('skins','枪皮管理',rows.join('')+'<footer>'+(profile?avatar(profile.avatar)+esc(profile.nickname):btn('授权显示头像昵称','profile'))+'</footer>');
 }
 function settings(){
-  show('settings','操作设置','<div class="row"><div>滑动灵敏度</div>'+btn('−','minus')+Math.round(data.sensitivity*100)+'%'+btn('＋','plus')+'</div><footer>'+btn('辅助瞄准 '+(data.assist?'开':'关'),'assist')+btn('音效 '+(data.muted?'关':'开'),'mute')+'</footer>');
+  show('settings','操作设置','<div class="row"><div>滑动灵敏度</div>'+btn('−','minus')+Math.round(data.sensitivity*100)+'%'+btn('＋','plus')+'</div><footer>'+btn('辅助瞄准 '+(data.assist?'开':'关'),'assist')+btn('音效 '+(data.muted?'关':'开'),'mute')+'</footer>'+
+    (app?'<footer><small id="screenState" aria-live="polite"></small>'+btn('刷新','readScreen')+'</footer>':''));
+  if(app){renderScreenState();readScreen()}
 }
 async function ranks(expected){
   const id=++rankVersion;
@@ -280,6 +307,7 @@ async function action(id){
   }
   if(id==='skip'){show('done','本局得分 '+score,'<footer>'+btn('再来一局','start','gold')+btn('返回主菜单','home')+'</footer>');return}
   if(id==='settings'){settings();return}
+  if(id==='readScreen'){readScreen();return}
   if(['assist','mute','plus','minus'].includes(id)){
     if(id==='assist') data.assist=!data.assist;
     else if(id==='mute') data.muted=!data.muted;
