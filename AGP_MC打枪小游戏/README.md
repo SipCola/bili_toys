@@ -48,3 +48,23 @@ mkdir -p release
 godot --headless --path ./project --export-release "macOS" "$PWD/release/方块枪手·植物守卫战.app"
 godot --headless --path ./project --export-release "Windows Desktop" "$PWD/release/BlockGunner.exe"
 ```
+
+## B 站 Toy 手机端
+
+双击 **本地试玩**（`本地试玩.cmd`，需 Python 3），从本机回环地址打开发布 ZIP。关闭命令窗口停止服务。手机平台互动需在 B 站里测试。本地可在浏览器设备模拟模式开启触屏后刷新，或用键鼠操作。
+
+[发布说明和验收清单](发布说明.md) 包含可粘贴的游戏文案与活动配置。上传材料放在 `release/上传材料/`，本地构建产物不随 Git 上传。
+
+使用 Godot 4.8 官方导出模板中的 `web_nothreads_release.zip`，放在项目根目录的 `.build/` 下。在本项目根目录运行以下命令。每次改动网页后也要执行最后一步，生成带平台接入的最终包。
+
+```powershell
+New-Item -ItemType Directory -Force release/toy
+..\godot\Godot_console.exe --headless --path project --import
+..\godot\Godot_console.exe --headless --path project --script res://tests/defense.gd
+..\godot\Godot_console.exe --headless --path project --script res://tests/mobile.gd
+..\godot\Godot_console.exe --headless --path project --export-release Toy
+python -X utf8 pack_toy.py
+```
+
+游戏 HUD 使用 Noto Sans SC 的 700 字重子集，许可见 `project/OFL.txt`。增加新文案时同步补齐 `project/hud.ttf` 的字形。
+

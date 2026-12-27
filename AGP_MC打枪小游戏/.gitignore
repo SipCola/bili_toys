@@ -1,1 +1,4 @@
 /release/
+/.build/
+/toy-js-sdk-abilities.md
+/__pycache__/

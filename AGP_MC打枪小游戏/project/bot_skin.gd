@@ -26,13 +26,13 @@ void vertex() {
     if (limb > 1.5) {
         // Boots swing in opposite arcs. The foot retracts along the ground.
         VERTEX.y += lift * 0.15;
-        VERTEX.z -= cos(pose.x) * sign(UV.x) * pose.y * 0.15;
+        VERTEX.z += cos(pose.x) * sign(UV.x) * pose.y * 0.15;
     } else {
         float bounce = mix(0.015 * sin(pose.x), 0.075 * abs(sin(pose.x)), pose.y);
         VERTEX.y += bounce - 0.075 * punch;
         VERTEX.z -= VERTEX.y * (punch * 0.12 - pose.w * 0.085);
         if (limb > 0.5) {
-            VERTEX.z += cos(pose.x) * sign(UV.x) * pose.y * 0.12 - punch * 0.42;
+            VERTEX.z -= cos(pose.x) * sign(UV.x) * pose.y * 0.12 + punch * 0.42;
             VERTEX.y += lift * 0.05 + punch * 0.35;
         }
     }

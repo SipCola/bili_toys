@@ -89,6 +89,17 @@ var kick := 0.0
 var firing := false
 var aiming := false
 var time := 0.0
+var mobile := DisplayServer.is_touchscreen_available()
+var host
+var equipped := 0
+var multiplier := 1
+var shovel := false
+var stick := Vector2.ZERO
+var fingers := {}
+var last_touch := {}
+var sensitivity_scale := 1.0
+var assist := true
+const PAD := Vector2(174, 524)
 var rng := RandomNumberGenerator.new()
 
 
@@ -98,6 +109,12 @@ func _ready() -> void:
 	if save.load("user://farm.cfg") == OK:
 		best = save.get_value("score", "best", 0)
 		muted = save.get_value("sound", "muted", false)
+	if OS.has_feature("web"):
+		host = JavaScriptBridge.get_interface("farmToy")
+		if host:
+			mobile = host.touch
+			best = int(host.best)
+			muted = host.muted
 	add_child(farm)
 	add_child(camera)
 	camera.near = 0.03
@@ -111,6 +128,9 @@ func _ready() -> void:
 
 
 func _save() -> void:
+	if host:
+		host.saveGame(best, muted)
+		return
 	var save := ConfigFile.new()
 	save.set_value("score", "best", best)
 	save.set_value("sound", "muted", muted)
@@ -141,6 +161,17 @@ func _make_title() -> void:
 
 func _switch(next: Mode) -> void:
 	mode = next
+	fingers.clear()
+	last_touch.clear()
+	stick = Vector2.ZERO
+	shovel = false
+	if host:
+		if mode == Mode.END:
+			host.won = won
+			host.kills = kills
+			host.heads = heads
+			host.hp = hp
+		host.scene(Mode.keys()[mode], score, multiplier)
 	firing = false
 	aiming = false
 	hovered = -1
@@ -148,7 +179,7 @@ func _switch(next: Mode) -> void:
 	var tactical := view in [Mode.BUILD, Mode.END]
 	display_set.visible = view in [Mode.TITLE, Mode.HELP]
 	gun.visible = view == Mode.FPS
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == Mode.FPS else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == Mode.FPS and not mobile else Input.MOUSE_MODE_VISIBLE
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	camera.set_cull_mask_value(2, not tactical)
 	farm.environment.fog_depth_begin = 44 if tactical else 17
@@ -186,7 +217,8 @@ func _reset() -> void:
 	wave = 0
 	spawned = 0
 	hp = LIFE
-	sun = 300
+	sun = 500 if host and host.shared else 300
+	multiplier = 3 if host and host.triple else 1
 	kills = 0
 	heads = 0
 	score = 0
@@ -233,9 +265,10 @@ func _finish(success: bool) -> void:
 	won = success
 	live = false
 	if won:
-		score += hp * 100
+		score += hp * 100 * multiplier
 	if score > best:
 		best = score
+	if host or best == score:
 		_save()
 	_sound("win" if won else "lose")
 	_switch(Mode.END)
@@ -251,8 +284,64 @@ func _notification(what: int) -> void:
 		_pause()
 
 
+func _touch(event: InputEventScreenTouch) -> void:
+	var id := event.index
+	if not event.pressed:
+		var action: String = fingers.get(id, "")
+		fingers.erase(id)
+		last_touch.erase(id)
+		if action == "move":
+			stick = Vector2.ZERO
+		if action == "fire":
+			firing = fingers.values().has("fire")
+		return
+	var pos := event.position
+	last_touch[id] = pos
+	var key := ui.button_at(pos)
+	if key == "fire":
+		fingers[id] = "fire"
+		firing = true
+		_shoot()
+	elif key:
+		_press(key)
+	elif mode == Mode.BUILD:
+		var slot := _slot_under(pos)
+		if slot >= 0:
+			if shovel:
+				_remove(slot)
+			else:
+				_plant(slot)
+	elif mode == Mode.FPS:
+		if pos.distance_to(PAD) <= 155 and not fingers.values().has("move"):
+			fingers[id] = "move"
+			stick = ((pos - PAD) / 93.0).limit_length()
+		else:
+			fingers[id] = "look"
+
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and mode == Mode.FPS:
+	if host and host.blocked:
+		if mode == Mode.PAUSE and host.canResume and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+			_switch(previous)
+		return
+	if event is InputEventScreenTouch:
+		_touch(event)
+		return
+	if event is InputEventScreenDrag:
+		match fingers.get(event.index, ""):
+			"move":
+				stick = ((event.position - PAD) / 93.0).limit_length()
+			"look", "fire":
+				var factor := sensitivity_scale * (0.002 if aiming else 0.0036)
+				var motion: Vector2 = event.position - last_touch[event.index]
+				last_touch[event.index] = event.position
+				yaw -= motion.x * factor
+				pitch = clampf(pitch - motion.y * factor, -1.43, 1.43)
+				_pose()
+		return
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventMouseMotion and mode == Mode.FPS and not mobile:
 		var sensitivity := 0.00155 if aiming else 0.0024
 		yaw -= event.screen_relative.x * sensitivity
 		pitch = clampf(pitch - event.screen_relative.y * sensitivity, -1.43, 1.43)
@@ -321,7 +410,17 @@ func _press(button: String) -> void:
 		"resume": _switch(previous)
 		"pause": _pause()
 		"go": _go()
-		"0", "1", "2": selected = int(button)
+		"0", "1", "2":
+			selected = int(button)
+			shovel = false
+		"shovel": shovel = not shovel
+		"build": _switch(Mode.BUILD)
+		"aim": aiming = not aiming
+		"reload": _reload()
+		"jump":
+			if player.y <= 0.001:
+				lift = 7.3
+				_sound("jump")
 
 
 func slot_pos(slot: int) -> Vector3:
@@ -377,6 +476,23 @@ func _remove(slot: int, destroyed := false) -> void:
 
 
 func _process(delta: float) -> void:
+	if host and host.dirty:
+		host.dirty = false
+		best = int(host.best)
+		muted = host.muted
+		sensitivity_scale = host.sensitivity
+		assist = host.assist
+		if equipped != int(host.skin):
+			equipped = int(host.skin)
+			gun.equip(equipped)
+		if host.pauseRequested:
+			host.pauseRequested = false
+			if mode in [Mode.BUILD, Mode.FPS]:
+				_pause()
+		if host.command:
+			var command: String = host.command
+			host.command = ""
+			_press(command)
 	if mode == Mode.PAUSE:
 		ui.queue_redraw()
 		return
@@ -416,8 +532,8 @@ func _pose() -> void:
 func _first_person(dt: float) -> void:
 	var side := float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
 	var forward := float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
-	var dir := Vector3(side, 0, forward).normalized().rotated(Vector3.UP, yaw)
-	var speed := 3.7 if aiming else (9.0 if Input.is_key_pressed(KEY_SHIFT) else 6.5)
+	var dir := Vector3(side + stick.x, 0, forward + stick.y).limit_length().rotated(Vector3.UP, yaw)
+	var speed := 3.7 if aiming else (9.0 if stick.length() > 0.91 or Input.is_key_pressed(KEY_SHIFT) else 6.5)
 	player += dir * speed * dt
 	# Slide past the zombies instead of letting the camera enter their heads.
 	for e in enemies:
@@ -472,6 +588,8 @@ func _shoot() -> void:
 	var head := false
 	for e in enemies:
 		var body := AABB(e.skin.position + Vector3(-0.5, 0, -0.36) * e.size, Vector3(1.0, 1.83, 0.72) * e.size)
+		if mobile and assist:
+			body = body.grow(0.13 * e.size)
 		var point = body.intersects_ray(origin, dir)
 		if point != null and origin.distance_to(point) < nearest:
 			target = e
@@ -544,6 +662,8 @@ func _battle(dt: float) -> void:
 			sun += 50
 			_sound("wave")
 			_note("成功守住！植物已恢复，阳光 +50", 2.5)
+			if host:
+				_save()
 			_ready_wave()
 
 
@@ -646,9 +766,10 @@ func _damage(e: Enemy, amount: int, rifle: bool, head: bool) -> void:
 	if head:
 		heads += 1
 	var bonus: int = 500 if e.boss else [100, 125, 200][e.kind]
-	score += bonus + (50 if head else 0)
+	var earned := (bonus + (50 if head else 0)) * multiplier
+	score += earned
 	sun += 10 if head else 5
-	_notice(top, "爆头 +%d" % (bonus + 50) if head else "+%d" % bonus, GOLD if head else ICE)
+	_notice(top, "爆头 +%d" % earned if head else "+%d" % earned, GOLD if head else ICE)
 	_spark(top - Vector3.UP * 0.85, [Color("94e64e"), Color("c390ff"), GOLD][e.kind], 14)
 	_sound("kill")
 	e.skin.queue_free()

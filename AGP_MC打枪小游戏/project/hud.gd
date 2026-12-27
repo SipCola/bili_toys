@@ -22,7 +22,7 @@ const PALETTE := {
 	"h":Color("fff683"), "o":Color("ee7412"), "s":Color("90a2b4")
 }
 var game
-var font := SystemFont.new()
+var font: Font = preload("res://hud.ttf")
 var heavy := FontVariation.new()
 var buttons: Dictionary[String, Rect2] = {}
 var mouse := Vector2.ZERO
@@ -34,9 +34,6 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		hide()
 		return
-	font.font_names = PackedStringArray(["PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans CJK SC", "WenQuanYi Zen Hei"])
-	font.font_weight = 760
-	font.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	heavy.base_font = font
 	heavy.variation_embolden = 0.72
 
@@ -170,11 +167,11 @@ func _help() -> void:
 		_text(DESCRIPTIONS[i],x,357,18,LIGHT)
 	_box(313,388,654,3,Color("446580"))
 	_text("布防",355,427,21,GREEN)
-	_text("1 / 2 / 3 选植物     左键种植     右键铲除返还一半阳光",414,427,19,WHITE,0,-1)
+	_text("点选卡片后点土地种植，铲除返还一半阳光" if game.mobile else ("1 / 2 / 3 选植物     左键种植     右键铲除返还一半阳光"),414,427,19,WHITE,0,-1)
 	_text("战斗",355,468,21,CYAN)
-	_text("WASD 移动    空格跳跃    左键射击    右键瞄准    R 换弹",414,468,19,WHITE,0,-1)
+	_text("左摇杆移动，推满奔跑，右侧滑动瞄准，按住开火" if game.mobile else ("WASD 移动    空格跳跃    左键射击    右键瞄准    R 换弹"),414,468,19,WHITE,0,-1)
 	_text("切换",355,509,21,GOLD)
-	_text("Tab 补种或回到射击     Esc 暂停     M 开关音效",414,509,19,WHITE,0,-1)
+	_text("点布防补种，点返回射击继续，右上角暂停" if game.mobile else ("Tab 补种或回到射击     Esc 暂停     M 开关音效"),414,509,19,WHITE,0,-1)
 	_button("home",Rect2(503,551,274,65),"知道了",24,true)
 
 
@@ -203,7 +200,10 @@ func _status() -> void:
 	_plate(Rect2(981,22,192,67))
 	_text("得分",1000,54,19,LIGHT,0,-1)
 	_text("%06d" % game.score,1153,54,26,WHITE,0,1,true)
-	if game.mode == game.Mode.BUILD:
+	if game.multiplier > 1:
+		_plate(Rect2(804,22,151,67),INK,GOLD)
+		_text("得分 ×3",880,54,27,GOLD,0,0,true)
+	if game.mode == game.Mode.BUILD or game.mobile:
 		var p := Rect2(1186,22,70,67)
 		buttons["pause"] = p
 		_plate(p, BLUE if p.has_point(mouse) else BASE)
@@ -222,7 +222,7 @@ func _build() -> void:
 		var y := 178 + i * 113
 		var r := Rect2(26,y,270,100)
 		buttons[str(i)] = r
-		var chosen: bool = i == game.selected
+		var chosen: bool = i == game.selected and not game.shovel
 		var can: bool = game.sun >= game.COST[i]
 		_plate(r, BLUE if chosen or r.has_point(mouse) else BASE, GOLD if chosen else INK,5)
 		_pixel(PLANTS[i],44,y+29,5)
@@ -232,8 +232,12 @@ func _build() -> void:
 		_sun(211,y+33,2)
 		_text(str(game.COST[i]),274,y+32,21,GOLD if can else RED,0,1,true)
 		_text(DESCRIPTIONS[i],112,y+68,17,LIGHT,0,-1)
-	_text("左键种植  ·  右键铲除", 160,547,19,WHITE,5)
-	_text("铲除返还一半阳光", 160,578,17,LIGHT,5)
+	if game.mobile:
+		_button("shovel",Rect2(26,531,270,81),"取消铲除" if game.shovel else "铲除",27,game.shovel)
+		_text("铲除返还一半阳光",160,650,21,LIGHT,5)
+	else:
+		_text("左键种植  ·  右键铲除", 160,547,19,WHITE,5)
+		_text("铲除返还一半阳光", 160,578,17,LIGHT,5)
 	for slot in 15:
 		var c: Vector2 = game.camera.unproject_position(game.slot_pos(slot))
 		var hover: bool = slot == game.hovered
@@ -265,7 +269,7 @@ func _build() -> void:
 		_text(["草芽僵尸","疾行僵尸","巨型矿工"][game.wave],1125,196,24,GOLD,0,0,true)
 		_text(["三路来袭，守住蓝线","紫巾僵尸移动更快","矿工会重击植物"][game.wave],1125,246,19,WHITE)
 		_text(["试试每路一株晶刺花","在前排种铁叶盾","集火瞄准头部"][game.wave],1125,287,19,LIGHT)
-	_text("按 Tab 切换视角" if game.live else "开战后按 Tab 补种",1125,531,19,WHITE,5)
+	_text("战斗中可随时补种" if game.mobile else ("按 Tab 切换视角" if game.live else "开战后按 Tab 补种"),1125,531,19,WHITE,5)
 	_button("go",Rect2(993,573,267,78),"返回射击" if game.live else "开始战斗",27,true,true)
 
 
@@ -280,10 +284,21 @@ func _fps() -> void:
 			draw_line(center + a*13,center + a*24,INK,6)
 			draw_line(center + a*14,center + a*23,GOLD if game.critical else WHITE,4)
 	_box(638,358,4,4,WHITE)
-	_plate(Rect2(25,620,213,69))
-	_plate(Rect2(37,632,65,43),LIGHT,BLUE,3)
-	_text("Tab",69,653,21,INK,0,0,true)
-	_text("切换布防",165,654,22,WHITE)
+	if game.mobile:
+		var pad: Vector2 = game.PAD
+		draw_circle(pad,108,Color("10203986"))
+		draw_circle(pad,104,Color("c8faffb0"),false,5)
+		draw_circle(pad + game.stick * 75,43,Color("ffda54cb") if game.stick.length()>0.91 else Color("e2f5ffc8"))
+		_button("build",Rect2(35,274,154,78),"布防",28)
+		_pad("aim","开镜",Vector2(1150,252),53,game.aiming)
+		_pad("fire","开火",Vector2(1124,426),82,game.firing)
+		_pad("reload","换弹",Vector2(946,594),57,game.reload_time>0)
+		_pad("jump","跳跃",Vector2(926,393),54,false)
+	else:
+		_plate(Rect2(25,620,213,69))
+		_plate(Rect2(37,632,65,43),LIGHT,BLUE,3)
+		_text("Tab",69,653,21,INK,0,0,true)
+		_text("切换布防",165,654,22,WHITE)
 	_plate(Rect2(1049,606,206,84))
 	for i in 3:
 		_box(1072+11*i,637,8,24,GOLD)
@@ -296,7 +311,7 @@ func _fps() -> void:
 		_box(580,435,120,8,INK)
 		_box(582,437,116 * (1.0-game.reload_time/game.RELOAD),4,GOLD)
 	elif game.ammo < 6:
-		_text("R  换弹",640,414,18,GOLD,5)
+		_text("请换弹" if game.mobile else ("R  换弹"),640,414,18,GOLD,5)
 	var danger := [false,false,false]
 	for e in game.enemies:
 		if e.skin.position.z > 4:
@@ -304,8 +319,15 @@ func _fps() -> void:
 	for i in 3:
 		if danger[i]:
 			_text(["左路告急","中路告急","右路告急"][i],525+115*i,117,19,RED,5,0,true)
-	if game.wave == 0 and game.spawned < 6:
+	if not game.mobile and game.wave == 0 and game.spawned < 6:
 		_text("WASD 移动     左键射击     右键瞄准     R 换弹",640,660,18,WHITE,5)
+
+
+func _pad(key: String, label: String, at: Vector2, radius: float, active: bool) -> void:
+	buttons[key] = Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2)
+	draw_circle(at,radius,Color("102039aa") if not active else Color("bc6b15d0"))
+	draw_circle(at,radius-4,GOLD if key == "fire" or active else LIGHT,false,4)
+	_text(label,at.x,at.y,33 if key == "fire" else 25,WHITE,3,0,true)
 
 
 func _markers() -> void:
@@ -355,7 +377,9 @@ func _draw() -> void:
 	match game.mode:
 		game.Mode.TITLE: _title()
 		game.Mode.HELP: _help()
-		game.Mode.PAUSE, game.Mode.END: _modal()
+		game.Mode.PAUSE, game.Mode.END:
+			if not game.host:
+				_modal()
 		_:
 			if game.hurt > 0:
 				draw_rect(Rect2(0,0,1280,720),Color(1,0.2,0.1,game.hurt),false,34)

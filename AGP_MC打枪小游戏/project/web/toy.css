@@ -1,0 +1,55 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;background:#09172b;color:#f8faff;overflow:hidden;font:700 16px "Microsoft YaHei",sans-serif}
+[hidden]{display:none!important}
+#safe,#stage,section,#canvas,#bar{position:absolute;inset:0}
+#safe{overflow:hidden;container-type:size}
+#stage{margin:auto;width:min(100cqw,177.7778cqh);height:min(56.25cqw,100cqh);container-type:size}
+#canvas{width:100%!important;height:100%!important;outline:none;touch-action:none}
+#bar{pointer-events:none;display:flex;align-items:start;padding:1.9cqw 7.7cqw 0 2.1cqw;gap:.8cqw}
+button{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;background:#295074;border:.16em solid #0b1a30;box-shadow:inset 0 .14em #ffffff29,inset 0 -.19em #0003,0 .15em #0b1a30;padding:.47em .95em;min-height:2.55em;touch-action:manipulation;white-space:nowrap}
+button:active{transform:translateY(2px)}
+button:disabled{cursor:default;color:#a1e8bd;background:#1d4049}
+#bar button{font-size:1.93cqw;height:5.1cqw;padding:.26em .8em}
+#bar button:first-child{margin-right:auto;display:flex;align-items:center;gap:.5em}
+img{height:1.9em;width:1.9em;object-fit:cover;vertical-align:middle}
+section{background:#061329ad;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,min(2.4cqw,4.4cqh),24px);overflow:auto;overscroll-behavior:contain}
+section>div{margin:auto;text-align:center}
+article{width:min(94%,37em);margin:auto;background:#142b43;border:.3em solid #0a192e;box-shadow:inset 0 .17em #477290,0 .38em #081428;padding:.9em 1.2em 1em}
+h1,h2,h3,p{margin:.28em 0}
+h2,h3,span{color:#ffda54}
+h2{font-size:1.55em;text-shadow:0 .1em #09172b}
+header,footer,.row{display:flex;align-items:center;gap:.7em}
+header{justify-content:space-between;margin-bottom:.6em}
+header button{padding:.25em .8em}
+footer{justify-content:center;margin-top:.85em;flex-wrap:wrap}
+.row{background:#203f5e;margin:.38em 0;padding:.43em .72em;border-left:.26em solid #55ddd4}
+.row:nth-child(odd){background:#1c3754;border-color:#ffcf4b}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+small{display:block;color:#c3dff3;font-size:.82em;margin:.2em 0}
+.gold{background:#ffda54;color:#102039}
+.center{text-align:center}
+.score{font-size:2.4em;color:#ffda54}
+#toast{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#07182af5;color:#ffe67e;padding:9px 18px;pointer-events:none;width:max-content;max-width:94%}
+#portrait,#load{background:linear-gradient(90deg,#09172bed,#09172b60),url(./farm.png) center/cover}
+#portrait{font-size:clamp(16px,4.4cqw,25px)}
+#load>div{width:min(80%,26em);text-shadow:0 3px 3px #081428}
+h1{font-size:3.4em;letter-spacing:.04em}
+#track{background:#172c44;border:4px solid #081428;margin:1.5em 0 .45em}
+#fill{height:.85em;background:#ffda54;box-shadow:inset 0 .18em #fff390;width:0}
+.swatch{width:4em;height:1.25em;background:#24d2d2;clip-path:polygon(0 21%,35% 21%,35% 0,57% 0,57% 21%,100% 21%,100% 64%,75% 64%,75% 100%,63% 100%,63% 64%,50% 64%,50% 96%,38% 96%,38% 64%,0 64%)}
+.s1{background:linear-gradient(90deg,#65f,#4df,#6f7,#ff4,#f48)}
+.s2{background:linear-gradient(120deg,#9e2014,#ffca22,#fe3511,#722014)}
+.ranks{max-height:52cqh;overflow-y:auto}
+.ranks .row:nth-child(-n+3) b{color:#ffda54}
+@media(orientation:portrait){section{font-size:clamp(13px,3.7cqw,21px)}article{padding:.7em}.row{padding:.4em;gap:.45em}button{padding:.4em .6em}}
+
+
+@container (aspect-ratio > 1/1){
+  #panel[data-page="events"]{font-size:clamp(12px,4.05cqh,23px)}
+  #panel[data-page="events"] article{padding:.45em 1.15em .75em;width:min(95%,42em)}
+  #panel[data-page="events"] .row{padding:.28em .65em}
+  #panel[data-page="events"] footer{margin-top:.5em}
+}
+#panel[data-page="events"] p,#panel[data-page="rank"] p{padding:.8em 0}
+#panel[data-page="events"] p.wait:before,#panel[data-page="rank"] p.wait:before{content:"";display:inline-block;border:3px solid #39637d;border-top-color:#ffda54;width:.8em;height:.8em;border-radius:50%;margin-right:.6em;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
