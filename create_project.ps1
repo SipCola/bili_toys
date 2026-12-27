@@ -29,7 +29,7 @@ try {
         if ($field.Matches($source).Count -ne 1) { throw '模板中应恰好有一个 config/name 设置。' }
         $updated = $field.Replace($source, { 'config/name="' + $Name + '"' })
         [IO.File]::WriteAllText($config, $updated, $utf8)
-        [IO.File]::WriteAllText((Join-Path $staging 'agent_mem.md'), "# 项目进展`n`n暂无进展。`n", $utf8)
+        [IO.File]::WriteAllText((Join-Path $staging 'agent_mem.md'), "# 压缩区`n0-0`n`n`n# 实时区`n``````json`n[]`n```````n", $utf8)
 
         # Directory.Move refuses to replace a project created concurrently.
         if ($work.FullName -ne $staging -or $work.Parent.FullName -ne $PSScriptRoot) {
