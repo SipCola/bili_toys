@@ -239,21 +239,22 @@ func _status() -> void:
 	else:
 		_text("第 %d / 3 波    布防中" % (game.wave+1),640,55,23,WHITE,0,0,true)
 	_shift(extra)
-	_plate(Rect2(981,22,192,67))
-	_text("得分",1000,54,19,LIGHT,0,-1)
-	_text("%06d" % game.score,1153,54,26,WHITE,0,1,true)
+	# Keep the noninteractive score nearest the host capsule. All plates share a baseline.
 	if game.multiplier > 1:
-		_plate(Rect2(804,22,151,67),INK,GOLD)
-		_text("得分 ×3",880,54,27,GOLD,0,0,true)
+		_plate(Rect2(798,22,104,67),INK,GOLD)
+		_text("×3",850,54,30,GOLD,0,0,true)
+	var pause_rect := Rect2(920,22,84,67)
 	if game.mode == game.Mode.BUILD or game.mobile:
-		var p := Rect2(1186,22,70,67)
-		_register("pause",p)
-		_plate(p, BLUE if p.has_point(mouse) else BASE)
-		_box(1209,42,8,27,WHITE)
-		_box(1225,42,8,27,WHITE)
+		_register("pause",pause_rect.grow_individual(0,9,0,9))
+		_plate(pause_rect, BLUE if pause_rect.has_point(mouse) else BASE)
+		for x in [950,966]:
+			_box(x,42,8,27,WHITE)
 	else:
-		_plate(Rect2(1186,22,70,67))
-		_text("ESC",1221,54,17,LIGHT)
+		_plate(pause_rect)
+		_text("ESC",962,54,17,LIGHT)
+	_plate(Rect2(1064,22,192,67))
+	_text("得分",1083,54,19,LIGHT,0,-1)
+	_text("%06d" % game.score,1236,54,26,WHITE,0,1,true)
 
 
 func _build() -> void:
