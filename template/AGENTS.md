@@ -21,5 +21,5 @@
 
 ## 提交与反馈
 
-确认本项目待提交的改动后，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果"`。
+确认本项目待提交的改动或者改动任何文件后，运行 `.\agent_commit.cmd --no-pause --message "改动和实际验证结果"`。
 按脚本提示完成后续操作，成功后报告业务 ID。不要手动编辑 `agent_mem.md`。
