@@ -75,3 +75,14 @@ description: 用户明确要求发布 B 站 Toy、提交审核或更新线上版
 只打包生产导出文件，移除源码、依赖目录和测试资源。检查入口页位置，资源使用相对路径，合并零碎文件。按最新官方规范核对压缩格式、文件数量和允许的后缀。
 
 上传前从静态子目录实际运行导出包，逐项验证上述流程，包括断网、重试和重复领奖。发布后再验证线上版本。报告中列出通过项、失败项和未验证项，未实测的功能不能标为通过。
+
+## 8. 自动发布(需要询问用户并告知做哪些事)
+
+准备好 Toy CLI（B站 Toy 发布命令行工具）的运行环境，按以下步骤操作：
+1. 检查是否已安装：运行 `toy upgrade`。如果命令不存在（未安装），执行安装：
+   - macOS / Linux：`curl -fsSL https://boss.hdslb.com/toy-cli/toy/install.sh | bash`
+   - Windows (PowerShell)：`irm https://boss.hdslb.com/toy-cli/toy/install.ps1 | iex`
+2. 检查登录态：运行 `toy whoami`。如果未登录或登录态失效，执行 `toy login` 走 B 站 OAuth 授权。
+3. 完成后再次运行 `toy whoami` 确认已登录，并告诉我当前登录的 uid 和昵称。
+4. 可用 `toy --help` 查看全部命令。
+5. 后续使用 `toy create` / `toy update` 打包发布项目时，只传生产构建产物目录或标准 `.zip`（确保包含 `index.html`、静态资源使用 `./` 相对路径如 Vite `base: './'`，排除 `node_modules`、源码与 `.map`）；并将零碎小图合并为雪碧图/图集、零散静态配置合并为少量 `.json`/`.js` 文件，避免包内散装数千上万个小文件导致审核与上传超时。
