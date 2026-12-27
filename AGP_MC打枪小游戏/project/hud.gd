@@ -28,6 +28,8 @@ var buttons: Dictionary[String, Rect2] = {}
 var mouse := Vector2.ZERO
 var extra := 0.0
 var draw_offset := Vector2.ZERO
+var strip := Rect2(24,20,1232,74)
+var strip_gap := 16.0
 var safe_bounds := Rect2(0,0,1280,720)
 
 
@@ -172,6 +174,7 @@ func _sound_button() -> void:
 func _title() -> void:
 	_shift(-extra)
 	_fade(0, 750, 0.76)
+	_shift(-extra * 0.60)
 	# Offset layers give the block lettering a dark extrusion.
 	var first := "方块"
 	var second := "枪手"
@@ -185,79 +188,88 @@ func _title() -> void:
 	_plate(Rect2(158,115,297,57), Color("236d4a"), INK, 5)
 	_pixel([".......lll","......llgg",".lll.llgg.","..lgggg...","...ggg....","....gg....","....gg...."], 178,128,4)
 	_text("植 物 守 卫 战", 324, 143, 25, WHITE, 0, 0, true)
-	_text("种下植物，举枪击退三波僵尸！", 307, 365, 25, WHITE, 7)
-	_button("start", Rect2(129,432,356,86), "开始游戏", 34, true, true)
-	_button("help", Rect2(129,538,356,63), "玩法说明", 23)
+	_text("种下植物，举枪击退三波僵尸！", 307, 370, 26, WHITE, 7)
+	_button("start", Rect2(107,418,400,88), "开始游戏", 34, true, true)
+	_button("help", Rect2(107,526,400,78), "玩法说明", 26)
 	if game.best > 0:
 		_text("最高分   %06d" % game.best, 307, 652, 20, WHITE, 5)
-	_shift(extra)
-	_sound_button()
+	if not game.host:
+		_shift(extra)
+		_sound_button()
 
 
 func _help() -> void:
 	draw_rect(Rect2(local_point(Vector2.ZERO),get_viewport_rect().size / scale),Color("071829a9"))
-	_plate(Rect2(256,70,768,580), BLUE, INK, 7)
+	_plate(Rect2(166,54,948,612), BLUE, INK, 7)
 	_text("守住农场",640,136,42,GOLD,5,0,true)
-	_text("击退三波僵尸。僵尸越过蓝线会扣除农场生命。",640,194,23)
+	_text("击退三波僵尸。僵尸越过蓝线会扣除农场生命。",640,194,25)
 	for i in 3:
-		var x := 423 + 217*i
+		var x := 380 + 260*i
 		_pixel(PLANTS[i],x-27,238,5)
 		_text(SEEDS[i], x, 322, 24, WHITE, 0, 0, true)
-		_text(DESCRIPTIONS[i],x,357,18,LIGHT)
-	_box(313,388,654,3,Color("446580"))
-	_text("布防",355,427,21,GREEN)
-	_text("点选卡片后点土地种植，铲除返还一半阳光" if game.mobile else ("1 / 2 / 3 选植物     左键种植     右键铲除返还一半阳光"),414,427,19,WHITE,0,-1)
-	_text("战斗",355,468,21,CYAN)
-	_text("左摇杆移动，推满奔跑，右侧滑动瞄准，按住开火" if game.mobile else ("WASD 移动    空格跳跃    左键射击    右键瞄准    R 换弹"),414,468,19,WHITE,0,-1)
-	_text("切换",355,509,21,GOLD)
-	_text("点布防补种，点返回射击继续，右上角暂停" if game.mobile else ("Tab 补种或回到射击     Esc 暂停     M 开关音效"),414,509,19,WHITE,0,-1)
-	_button("home",Rect2(503,551,274,65),"知道了",24,true)
+		_text(DESCRIPTIONS[i],x,357,21,LIGHT)
+	_box(230,388,820,3,Color("446580"))
+	_text("布防",265,427,24,GREEN)
+	_text("点选卡片后点土地种植，铲除返还一半阳光" if game.mobile else ("1 / 2 / 3 选植物     左键种植     右键铲除返还一半阳光"),324,427,23,WHITE,0,-1)
+	_text("战斗",265,468,24,CYAN)
+	_text("左摇杆移动，推满奔跑，右侧滑动瞄准，按住开火" if game.mobile else ("WASD 移动    空格跳跃    左键射击    右键瞄准    R 换弹"),324,468,23,WHITE,0,-1)
+	_text("切换",265,509,24,GOLD)
+	_text("点布防补种，点返回射击继续，顶部暂停" if game.mobile else ("Tab 补种或回到射击     Esc 暂停     M 开关音效"),324,509,23,WHITE,0,-1)
+	_button("home",Rect2(454,551,372,78),"知道了",24,true)
 
 
 func _status() -> void:
-	# On phones the rightmost score can sit under the capsule. Anchor the row
-	# to the physical top edge while retaining the horizontal cutout insets.
-	var dy := local_point(Vector2.ZERO).y + 12.0 - 22.0 if game.mobile else 0.0
-	_shift(-extra,dy)
-	_plate(Rect2(24,22,279,67))
-	_pixel([".......","..ooo..",".oyhyo.","oyyyyyo","owowowo","owokowo","oookooo"],41,36,5)
-	_text("农场", 88, 43, 19, WHITE, 0, -1)
-	_text("%d / 10" % game.hp, 281,43,18,WHITE,0,1)
+	# All gaps and the capsule clearance come from the same strip as the menu.
+	var h := strip.size.y / scale.y
+	var gap := strip_gap / scale.x
+	var width := strip.size.x / scale.x
+	var available := width - 4*gap - h
+	var health := roundf(available * 0.275)
+	var sunlight := roundf(available * 0.165)
+	var wave := roundf(available * 0.305)
+	var points := available - health - sunlight - wave
+	var origin := local_point(strip.position)
+	var y := h * 0.5
+	var pad := h * 0.20
+	var label := mini(25,roundi(h * 0.32))
+	_shift(origin.x,origin.y)
+	_plate(Rect2(0,0,health,h))
+	_text("农场",pad,h*0.33,label,WHITE,0,-1)
+	_text("%d / 10" % game.hp,health-pad,h*0.33,label,LIGHT,0,1)
+	var segment := (health-2*pad+3)/10.0
 	for i in 10:
-		_box(89+19.5*i,61,17,12,(GREEN if game.hp > 3 else RED) if game.hp > i else BLUE)
-		var t: Color = Color("ffffff42") if game.hp > i else Color.TRANSPARENT
-		_box(89+19.5*i,61,17,3,t)
-	_plate(Rect2(315,22,147,67))
-	_sun(347,55,4)
-	_text(str(game.sun),410,54,28,GOLD,0,0,true)
-	_shift(0,dy)
-	_plate(Rect2(500,22,280,67))
+		_box(pad+segment*i,h*0.61,segment-3,h*0.18,(GREEN if game.hp>3 else RED) if game.hp>i else BLUE)
+	var x := health + gap
+	_plate(Rect2(x,0,sunlight,h))
+	_sun(x+sunlight*.25,y,minf(h*.055,sunlight*.04))
+	_text(str(game.sun),x+sunlight*.65,y,mini(30,roundi(sunlight*.22)),GOLD,0,0,true)
+	x += sunlight + gap
+	_plate(Rect2(x,0,wave,h))
+	var wave_text := "第 %d / 3 波" % (game.wave+1)
 	if game.live:
-		_text("第 %d / 3 波" % (game.wave+1),522,44,20,WHITE,0,-1)
 		var total: int = game.WAVES[game.wave]
 		var done: int = game.spawned - game.enemies.size()
-		_text("%d / %d" % [done,total],756,44,18,LIGHT,0,1)
-		_box(522,63,236,9,BLUE)
-		_box(522,63,236.0*done/total,9,GOLD)
+		_text(wave_text,x+pad,h*.33,label,WHITE,0,-1)
+		_text("%d / %d" % [done,total],x+wave-pad,h*.33,label,LIGHT,0,1)
+		_box(x+pad,h*.61,wave-2*pad,h*.18,BLUE)
+		_box(x+pad,h*.61,(wave-2*pad)*done/total,h*.18,GOLD)
 	else:
-		_text("第 %d / 3 波    布防中" % (game.wave+1),640,55,23,WHITE,0,0,true)
-	_shift(extra,dy)
-	# Keep the noninteractive score nearest the host capsule. All plates share a baseline.
-	if game.multiplier > 1:
-		_plate(Rect2(798,22,104,67),INK,GOLD)
-		_text("×3",850,54,30,GOLD,0,0,true)
-	var pause_rect := Rect2(920,22,84,67)
+		_text(wave_text+"  布防中",x+wave*.5,y,mini(label,roundi(wave/11)),WHITE,0,0,true)
+	x += wave + gap
+	var pause_rect := Rect2(x,0,h,h)
 	if game.mode == game.Mode.BUILD or game.mobile:
-		_register("pause",pause_rect.grow_individual(0,9,0,9))
+		_register("pause",pause_rect)
 		_plate(pause_rect, BLUE if pause_rect.has_point(mouse) else BASE)
-		for x in [950,966]:
-			_box(x,42,8,27,WHITE)
+		for part in [.32,.56]:
+			_box(x+h*part,h*.30,h*.12,h*.40,WHITE)
 	else:
 		_plate(pause_rect)
-		_text("ESC",962,54,17,LIGHT)
-	_plate(Rect2(1064,22,192,67))
-	_text("得分",1083,54,19,LIGHT,0,-1)
-	_text("%06d" % game.score,1236,54,26,WHITE,0,1,true)
+		_text("ESC",x+y,y,label,LIGHT)
+	x += h + gap
+	var boosted: bool = game.multiplier > 1
+	_plate(Rect2(x,0,points,h))
+	_text("×3" if boosted else "得分",x+pad,y,label+2 if boosted else label,GOLD if boosted else LIGHT,0,-1,true)
+	_text("%06d" % game.score,x+points-pad,y,mini(30,roundi(points*.132)),WHITE,0,1,true)
 
 
 func _build() -> void:
@@ -265,24 +277,25 @@ func _build() -> void:
 	_fade(1280,966,0.55)
 	_shift(-extra)
 	_fade(0,344,0.55)
-	_text("选择植物",31,144,25,WHITE,6,-1,true)
+	_text("选择植物",24,128,25,WHITE,6,-1,true)
 	for i in 3:
-		var y := 178 + i * 113
-		var r := Rect2(26,y,270,100)
+		var y := 164 + i * 116
+		var r := Rect2(24,y,270,100)
 		_register(str(i),r)
 		var chosen: bool = i == game.selected and not game.shovel
 		var can: bool = game.sun >= game.COST[i]
 		_plate(r, BLUE if chosen or r.has_point(mouse) else BASE, GOLD if chosen else INK,5)
 		_pixel(PLANTS[i],44,y+29,5)
-		_box(34,y+9,22,22,GOLD if chosen else LIGHT)
-		_text(str(i+1),45,y+20,15,INK,0,0,true)
-		_text(SEEDS[i],112,y+32,22,WHITE,0,-1,true)
+		if not game.mobile:
+			_box(34,y+9,22,22,GOLD if chosen else LIGHT)
+			_text(str(i+1),45,y+20,15,INK,0,0,true)
+		_text(SEEDS[i],106,y+32,24,WHITE,0,-1,true)
 		_sun(211,y+33,2)
 		_text(str(game.COST[i]),274,y+32,21,GOLD if can else RED,0,1,true)
-		_text(DESCRIPTIONS[i],112,y+68,17,LIGHT,0,-1)
+		_text(DESCRIPTIONS[i],106,y+68,20,LIGHT,0,-1)
 	if game.mobile:
-		_button("shovel",Rect2(26,531,270,81),"取消铲除" if game.shovel else "铲除",27,game.shovel)
-		_text("铲除返还一半阳光",160,650,21,LIGHT,5)
+		_button("shovel",Rect2(24,572,270,82),"取消铲除" if game.shovel else "铲除",27,game.shovel)
+		_text("铲除返还一半阳光",159,532,21,LIGHT,5)
 	else:
 		_text("左键种植  ·  右键铲除", 160,547,19,WHITE,5)
 		_text("铲除返还一半阳光", 160,578,17,LIGHT,5)
@@ -311,16 +324,16 @@ func _build() -> void:
 	_text("农 场 防 线",640,661,20,WHITE,5,0,true)
 	_shift(extra)
 	if game.live:
-		_plate(Rect2(1001,153,251,137))
-		_text("战斗中 · 0.3 倍速",1126,193,23,GOLD,0,0,true)
-		_text("僵尸还在前进",1126,247,20,WHITE)
+		_plate(Rect2(986,164,270,144))
+		_text("战斗中 · 0.3 倍速",1121,210,23,GOLD,0,0,true)
+		_text("僵尸还在前进",1121,262,20,WHITE)
 	else:
-		_plate(Rect2(996,152,258,190))
-		_text(["草芽僵尸","疾行僵尸","巨型矿工"][game.wave],1125,196,24,GOLD,0,0,true)
-		_text(["三路来袭，守住蓝线","紫巾僵尸移动更快","矿工会重击植物"][game.wave],1125,246,19,WHITE)
-		_text(["试试每路一株晶刺花","在前排种铁叶盾","集火瞄准头部"][game.wave],1125,287,19,LIGHT)
-	_text("战斗中可随时补种" if game.mobile else ("按 Tab 切换视角" if game.live else "开战后按 Tab 补种"),1125,531,19,WHITE,5)
-	_button("go",Rect2(993,573,267,78),"返回射击" if game.live else "开始战斗",27,true,true)
+		_plate(Rect2(986,164,270,216))
+		_text(["草芽僵尸","疾行僵尸","巨型矿工"][game.wave],1121,213,24,GOLD,0,0,true)
+		_text(["三路来袭，守住蓝线","紫巾僵尸移动更快","矿工会重击植物"][game.wave],1121,272,21,WHITE)
+		_text(["试试每路一株晶刺花","在前排种铁叶盾","集火瞄准头部"][game.wave],1121,331,21,LIGHT)
+	_text("战斗中可随时补种" if game.mobile else ("按 Tab 切换视角" if game.live else "开战后按 Tab 补种"),1121,532,20,WHITE,5)
+	_button("go",Rect2(986,572,270,82),"返回射击" if game.live else "开始战斗",27,true,true)
 
 
 func _fps() -> void:
@@ -340,13 +353,13 @@ func _fps() -> void:
 		draw_circle(pad,108,Color("10203986"))
 		draw_circle(pad,104,Color("c8faffb0"),false,5)
 		draw_circle(pad + game.stick * 75,43,Color("ffda54cb") if game.stick.length()>0.91 else Color("e2f5ffc8"))
-		_button("build",Rect2(35,274,154,78),"布防",28)
+		_button("build",Rect2(24,274,166,82),"布防",28)
 		_shift(extra)
-		_pad("aim","开镜",Vector2(1164,215),55,game.aiming)
+		_pad("aim","开镜",Vector2(1120,220),55,game.aiming)
 		_pad("fire","开火",Vector2(1120,426),90,game.firing)
-		_pad("jump","跳跃",Vector2(885,575),56,false)
+		_pad("jump","跳跃",Vector2(885,621),56,false)
 		_register("reload",Rect2(983,584,272,108))
-		_plate(Rect2(983,597,272,93),BLUE if game.reload_time>0 else BASE)
+		_plate(Rect2(984,588,272,100),BLUE if game.reload_time>0 else BASE)
 		_text("换弹",1034,642,25,GOLD,0,0,true)
 		_box(1076,617,3,54,LIGHT)
 	else:

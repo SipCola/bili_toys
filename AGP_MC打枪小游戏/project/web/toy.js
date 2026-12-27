@@ -36,7 +36,27 @@ const bridge=window.farmToy={
     home();
   }
 };
+// One horizontal strip shared by the HTML menu and the Godot HUD.
+// Toy exposes safe insets but no capsule width. Keep a conservative corner clear.
+function layoutStrip(){
+  const width=innerWidth-bridge.safeLeft-bridge.safeRight;
+  const height=innerHeight-bridge.safeTop-bridge.safeBottom;
+  const unit=Math.max(.1,Math.min(width/1280,height/720));
+  const gap=Math.round(Math.max(6,Math.min(14,unit*16)));
+  const margin=Math.round(unit*24);
+  const reserve=(app||bridge.touch)&&innerWidth>innerHeight?Math.max(0,132-bridge.safeRight):0;
+  const top=innerWidth>innerHeight?gap:bridge.safeTop+gap;
+  const clearance=reserve?Math.max(0,46-bridge.safeTop):0;
+  panel.style.setProperty('--clearance',clearance+'px');
+  const stripWidth=Math.max(1,width-2*margin-reserve);
+  const stripHeight=Math.min(Math.max(34,unit*74),stripWidth/10.6,62);
+  Object.assign(bridge,{stripLeft:bridge.safeLeft+margin,stripTop:top,stripWidth,stripHeight,stripGap:gap,dirty:true});
+  Object.assign(bar.style,{left:margin+'px',top:(top-bridge.safeTop)+'px',width:stripWidth+'px',
+    height:stripHeight+'px',gap:gap+'px',fontSize:Math.min(stripHeight*.39,stripWidth/23)+'px'});
+}
+layoutStrip();
 function publish(){
+  if(mode==="TITLE"&&!page&&bar.children.length) bar.lastElementChild.outerHTML=soundIcon();
   Object.assign(bridge,data,{skin:data.skin===2&&!paid?0:data.skin,dirty:true});
 }
 publish();
@@ -79,22 +99,28 @@ function avatar(url){
 function show(id,title,body,close=true){
   bridge.canResume=id==="pause"&&portrait.hidden;page=id;panel.dataset.page=id;bridge.blocked=true;panel.hidden=false;
   panel.innerHTML='<article><header><h2>'+title+'</h2>'+(close?btn('关闭','close'):'')+'</header>'+body+'</article>';
+  bar.hidden=true;
   panel.scrollTop=0;
+}
+function soundIcon(){
+  const waves=data.muted?'M16 9l6 6m0-6-6 6':'M15 8q4 4 0 8M18 5q7 7 0 14';
+  return '<button class="square" data-act="sound" aria-label="切换音效" aria-pressed="'+!data.muted+'"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="'+waves+'"/></svg></button>';
 }
 function home(){
   $('toast').hidden=true;
   generation++;
-  page='';panel.hidden=true;panel.replaceChildren();bar.innerHTML='';
+  page='';bar.hidden=false;panel.hidden=true;panel.replaceChildren();bar.innerHTML='';
   bridge.blocked=!portrait.hidden;
   const exit=(immersed||uncertain)?btn('退出沉浸','exit'):'';
   if(mode==='TITLE'){
     bar.innerHTML=btn(avatar(profile?.avatar)+'枪皮','skins')+btn('活动','events','gold')+btn('榜单','rank')+
-      (exit?'<button class="exit" data-act="exit" aria-label="退出沉浸" title="退出沉浸"><svg viewBox="0 0 24 24"><path d="M2 9h7V2M15 2v7h7M22 15h-7v7M9 22v-7H2"/></svg></button>':'');
+      (exit?'<button class="square" data-act="exit" aria-label="退出沉浸" title="退出沉浸"><svg viewBox="0 0 24 24"><path d="M2 9h7V2M15 2v7h7M22 15h-7v7M9 22v-7H2"/></svg></button>':'')+soundIcon();
   }else if(mode==='PAUSE'){
-    show('pause','已暂停','<div class="center">防线已冻结，继续后恢复战斗</div><footer>'+btn('继续游戏','resume','gold')+btn('操作设置','settings')+'</footer><footer>'+btn('重新开始','start')+btn('返回主菜单','home')+exit+'</footer>',false);
+    show('pause','已暂停','<div class="center">战斗已暂停，农场不会受到伤害</div><footer>'+btn('继续游戏','resume','gold')+btn('操作设置','settings')+'</footer><footer>'+btn('重新开始','start')+btn('返回主菜单','home')+exit+'</footer>',false);
   }else if(mode==='END'){
     show('end',bridge.won?'农场守住了！':'防线被突破',
-      '<div class="center">基础分 '+score/mult+' × '+mult+'<div class="score">'+score+'</div>最高分 '+data.best+'　击退 '+bridge.kills+'　爆头 '+bridge.heads+'　生命 '+bridge.hp+
+      '<div class="center"><small>基础分 '+score/mult+' × '+mult+'</small><div class="score">'+score+'</div><div class="stats">'+
+      [['最高分',data.best],['击退',bridge.kills],['爆头',bridge.heads],['生命',bridge.hp]].map(([label,n])=>'<div><small>'+label+'</small>'+n+'</div>').join('')+'</div>'+
       '<p>'+(submitted?'已提交本局成绩':'是否将本局成绩提交到总榜？')+'</p></div><footer>'+
       (submitted?btn('查看榜单','rank','gold'):btn('登上榜单','submit','gold')+btn('暂不上榜','skip'))+'</footer><footer>'+btn('再来一局','start')+btn('返回主菜单','home')+exit+'</footer>',false);
   }else if(!bridge.blocked) $('canvas').focus();
@@ -131,8 +157,10 @@ function container(state){
   const {top=0,left=0,right=0,bottom=0}=state.safeArea||{};
   Object.assign(bridge,{safeLeft:left,safeTop:top,safeRight:right,safeBottom:bottom,dirty:true});
   const insets=[top,right,bottom,left];
+  layoutStrip();
   safe.style.inset=insets.map(n=>n+'px').join(' ');
   safe.style.setProperty('--insets',safe.style.inset);
+  safe.style.setProperty('--safe-top',top+'px');
   safe.style.setProperty('--bleed',insets.map(n=>-n+'px').join(' '));
   if((immersed||uncertain)&&!state.immersive&&state.orientation==='portrait') exited=true;
   if(state.immersive) uncertain=false;
@@ -256,7 +284,7 @@ async function events(){
     const button=r.value?'<button disabled>'+(i===3?'已解锁':'已领取')+'</button>':btn(failed?'重试':action,failed?'events':name,failed?'':'gold');
     return '<div class="row"><div>'+title+'<small>'+desc+(failed?' · '+errorText(r.reason):'')+'</small></div>'+button+'</div>';
   });
-  if(page==='events'&&ticket===generation) show('events','农场活动',rows.join('')+'<footer>'+btn('刷新状态','events')+btn('管理枪皮','skins')+btn('去守卫','close','gold')+'</footer>');
+  if(page==='events'&&ticket===generation) show('events','农场活动',rows.join('')+'<footer>'+btn('刷新状态','events')+btn('管理枪皮','skins')+btn('返回菜单','close','gold')+'</footer>');
 }
 
 function skins(){
@@ -299,6 +327,7 @@ async function submit(){
 }
 async function action(id){
   if(id==='close'){home();return}
+  if(id==='sound'){bridge.command='sound';bridge.dirty=true;return}
   if(id==='exit'){pause();switchMode(false);return}
   if(id==='rank'){ranks();return}
   if(busy) return;
@@ -353,6 +382,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('blur',pause);
 window.addEventListener('resize',()=>{
   Object.assign(bridge,{cssWidth:innerWidth,cssHeight:innerHeight,dirty:true});
+  layoutStrip();
   if(app) sdk.getContainerState().then(container).catch(()=>{});
 });
 function setupSDK(){

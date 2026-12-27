@@ -137,6 +137,8 @@ func _resize_hud() -> void:
 	var end := screen - Vector2(host.safeRight,host.safeBottom) * ratio
 	if end.x <= origin.x or end.y <= origin.y:
 		return
+	ui.strip = Rect2(Vector2(host.stripLeft,host.stripTop)*ratio,Vector2(host.stripWidth,host.stripHeight)*ratio)
+	ui.strip_gap = host.stripGap * ratio.x
 	var bounds := Rect2(origin,end-origin)
 	if bounds != ui.safe_bounds:
 		ui.layout(bounds)
