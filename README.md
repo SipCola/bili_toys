@@ -54,6 +54,7 @@ cd bili_toys
 .\agent_skill.cmd list
 .\agent_skill.cmd get bili-toys
 .\agent_skill.cmd get bilibili-cover
+.\agent_skill.cmd get bilibili-video-script
 .\agent_skill.cmd get blilitoy-publish-rules
 ```
 
