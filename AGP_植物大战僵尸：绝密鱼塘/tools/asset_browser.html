@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>绝密鱼塘 · 素材库</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#193d36;--muted:#5e746e;--line:#d9e3dc;--green:#12594c;--paper:#f6f8f3}
+body{margin:0;font:14px/1.55 "Microsoft YaHei UI",sans-serif;color:var(--ink);background:var(--paper)}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{border:0;background:none;padding:0;text-align:left}
+a{color:var(--green);text-underline-offset:3px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #50af94;outline-offset:2px}
+header{display:flex;align-items:center;gap:13px;background:#123e36;color:white;padding:20px 3vw}
+h1,h2,p{margin:0}
+h1{font-size:21px;letter-spacing:1px}
+header span{color:#b9d6c9}
+header a{color:#e4f2de}
+header a:first-of-type{margin-left:auto}
+main{display:grid;grid-template-columns:192px minmax(0,1fr);gap:3vw;margin:28px 3vw}
+nav{position:sticky;top:18px;align-self:start;max-height:95vh;overflow:auto}
+nav button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 13px;border-radius:8px;margin:1px 0}
+nav button:hover,.pill:hover{background:#e4ebe0}
+nav button[aria-pressed=true],.primary{background:var(--green);color:white}
+nav button:nth-child(2){margin-bottom:14px}
+nav small{font:12px Consolas,monospace;opacity:.8}
+.search,.heading,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search>*{border:1px solid #c7d5cd;border-radius:9px;padding:10px 14px;background:white;max-width:100%}
+input{flex:1;min-width:180px}
+.heading{margin:22px 0 15px}
+h2{font-size:20px}
+small,.note{color:var(--muted)}
+nav small{color:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,192px),1fr));gap:15px}
+.card{min-width:0;background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden;transition:border .15s,box-shadow .15s}
+.card:hover{border-color:#74a691;box-shadow:0 4px 12px #294d4112}
+.pic,.stage{background-color:#e5ebe7;background-image:conic-gradient(#eff3f0 25%,transparent 25% 50%,#eff3f0 50% 75%,transparent 75%);background-size:22px 22px}
+.pic{height:142px;display:flex;justify-content:center;align-items:center;padding:10px;gap:6px;position:relative}
+.pic img{max-width:100%;max-height:100%;object-fit:contain;min-width:0}
+.parts img{max-width:31%;max-height:78%}
+.badge{position:absolute;left:9px;bottom:9px;color:white;background:#143d36dd;font-size:11px;padding:2px 7px;border-radius:5px}
+.file{letter-spacing:1px;font-weight:700;color:#38665b;font-size:18px}
+.caption{padding:12px 13px;display:block}
+.caption>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caption small{margin-top:4px}
+#more{display:block;margin:24px auto;padding:10px 24px;border:1px solid var(--line);border-radius:20px;background:white}
+#more[hidden]{display:none}
+dialog{width:min(870px,95vw);max-height:90vh;overflow:auto;border:none;border-radius:16px;padding:22px;color:inherit;background:var(--paper)}
+dialog::backdrop{background:#061e1c99}
+dialog h2,dialog p,dialog a{overflow-wrap:anywhere}
+.close{float:right;margin-left:16px;padding:4px 10px;border-radius:8px;background:#e0ebe5}
+.stage{padding:15px;margin:16px 0;text-align:center;border-radius:10px}
+.stage img{max-width:100%;max-height:46vh;vertical-align:middle}
+.actions{margin:14px 0}
+.actions a,.pill{padding:6px 11px;border:1px solid #cadad0;border-radius:8px;text-decoration:none;font-size:13px}
+dialog .grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:9px}
+dialog .pic{height:108px}
+audio{width:100%;margin-top:14px}
+@media(max-width:760px){
+main{display:block;margin:16px 4vw}
+header{padding:15px 4vw;gap:9px}
+header span,header a:last-child{display:none}
+h1{font-size:17px}
+nav{display:flex;overflow:auto;position:static;margin-bottom:14px;gap:5px}
+nav button{flex:none;width:auto;gap:7px;padding:7px 10px;background:white}
+nav button:nth-child(2){margin-bottom:1px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pic{height:116px}
+.search>*{padding:8px}
+.search input{flex-basis:100%}
+dialog{padding:16px}
+}
+</style>
+<header>
+<svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#d7ef93"/><path d="M10 25Q24 30 30 10Q8 10 10 25M9 31L22 19" fill="#25644b" stroke="#25644b" stroke-width="2"/><path d="M11 26L22 18" stroke="#d7ef93" stroke-width="1.7"/></svg>
+<h1>绝密鱼塘 · 素材库</h1><span>中文 PC 版</span>
+<a href="素材清单.csv" download>素材清单 ↗</a><a href="动画索引.csv" download>动画索引 ↗</a>
+</header>
+<main>
+<nav id="nav" aria-label="素材分类"></nav>
+<section>
+<div class="search">
+<input id="query" type="search" placeholder="搜索中文分类、文件名、动画标签…" aria-label="搜索素材">
+<select id="group" aria-label="子分类"></select>
+<select id="type" aria-label="文件类型">
+<option value="">全部类型</option><option>图片</option><option>分层动画</option><option>音频</option>
+<option>透明合成</option><option>编译文件</option><option>文本与配置</option></select>
+<button id="reset">重置</button>
+</div>
+<div class="heading"><h2 id="title"></h2><span class="note" id="stats" aria-live="polite"></span></div>
+<div id="grid" class="grid"></div><button id="more" hidden>显示更多</button>
+</section>
+</main>
+<dialog id="detail"><button class="close" id="close">关闭 ✕</button><div id="body"></div></dialog>
+<script type="application/json" id="catalog"><!--CATALOG--></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("catalog").textContent), all=Object.keys(data);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const url=p=>p.split("/").map(encodeURIComponent).join("/");
+const name=p=>p.split("/").at(-1);
+const cat=r=>r.path.split("/")[0];
+const sub=r=>r.path.split("/").slice(1,-1).join(" / ");
+const ext=r=>r.path.split(".").at(-1).toUpperCase();
+const kind=r=>r.dims?"图片":r.anim?"分层动画":["OGG","MO3","AU"].includes(ext(r))?"音频":ext(r)==="COMPILED"?"编译文件":"文本与配置";
+const size=r=>r.dims?r.dims.join(" × "):r.anim?r.anim.fps+" fps · "+r.anim.frames+" 帧":(r.size/1024).toFixed(1)+" KB";
+const byName=(a,b)=>data[a].path.localeCompare(data[b].path,"zh-CN",{numeric:true});
+const picks=all.filter(k=>data[k].pick).sort((a,b)=>data[a].pick-data[b].pick);
+const groups=new Map([["鱼塘常用",picks],["全部素材",all]]);
+for(const key of [...new Set(all.map(k=>cat(data[k])))].sort()){
+  groups.set(key.slice(3),all.filter(k=>cat(data[k])===key).sort(byName));
+}
+let current="鱼塘常用", results=[], offset=0;
+function selectCategory(label){
+  current=label;
+  for(const b of $("nav").children)b.setAttribute("aria-pressed",b.dataset.label===label);
+  $("group").replaceChildren(new Option("全部子类",""));
+  const subs=[...new Set(groups.get(label).map(k=>sub(data[k])))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+  for(const s of subs)$("group").add(new Option(s,s));
+  draw();
+}
+for(const [label,items] of groups){
+  const b=document.createElement("button");
+  b.dataset.label=label;
+  b.innerHTML=esc(label)+"<small>"+items.length+"</small>";
+  b.onclick=()=>selectCategory(label);
+  $("nav").append(b);
+}
+function image(k){
+  return '<img loading="lazy" alt="'+esc(name(k))+'" src="'+url(data[k].path)+'">';
+}
+function card(k){
+  const r=data[k], title=r.label||name(r.path), node=document.createElement("button");
+  node.className="card";
+  node.title=r.path;
+  let visual='<span class="file">'+esc(ext(r))+'</span>';
+  if(r.dims)visual=image(k);
+  else if(r.anim?.parts.length)visual=r.anim.parts.slice().sort((a,b)=>area(b)-area(a)).slice(0,3).map(image).join("");
+  const tag=r.mask?"透明合成":r.anim?"动画 · "+r.anim.parts.length+" 张图":"";
+  node.innerHTML='<span class="pic '+(r.anim?"parts":"")+'">'+visual+(tag?'<span class="badge">'+tag+'</span>':"")+'</span>'+
+    '<span class="caption"><strong>'+esc(title)+'</strong><small>'+esc(r.label?name(r.path):sub(r))+'</small><small>'+esc(size(r))+'</small></span>';
+  node.onclick=()=>show(k);
+  return node;
+}
+function area(k){const [w,h]=data[k].dims;return w*h}
+function next(){
+  const page=results.slice(offset,offset+60);
+  $("grid").append(...page.map(card));
+  offset+=page.length;
+  $("more").hidden=offset>=results.length;
+  $("more").textContent="显示更多 · 还有 "+(results.length-offset)+" 项";
+}
+function draw(){
+  const terms=$("query").value.trim().toLowerCase().split(/\s+/), type=$("type").value;
+  results=groups.get(current).filter(k=>{
+    const r=data[k];
+    if($("group").value&&sub(r)!==$("group").value)return false;
+    if(type&&!(type==="透明合成"?r.mask:kind(r)===type))return false;
+    const hay=[k,r.path,r.label,r.mask,...(r.anim?.labels||[]),...(r.refs||[])].join(" ").toLowerCase();
+    return terms.every(q=>hay.includes(q));
+  });
+  $("title").textContent=current;
+  $("stats").textContent=results.length?results.length+" 项":"没有匹配的素材，请调整搜索词或筛选条件";
+  $("grid").replaceChildren();
+  offset=0;
+  next();
+}
+function link(path,label,download=false){
+  return '<a '+(download?"download":"target=\"_blank\" rel=\"noopener\"")+' href="'+url(path)+'">'+esc(label)+'</a>';
+}
+function show(k){
+  const r=data[k], a=r.anim;
+  let html='<h2>'+esc(r.label||name(r.path))+'</h2><p class="note">'+esc(kind(r)+" · "+size(r))+'</p>';
+  if(r.dims)html+='<div class="stage">'+image(k)+'</div>';
+  if(ext(r)==="OGG")html+='<audio controls preload="none" src="'+url(r.path)+'"></audio>';
+  html+='<p>'+esc(r.path)+'</p><div class="actions">'+link(r.path,"保存分类文件",true)+link("00_原始文件/"+k,"原始文件",true);
+  if(r.dims)html+=link(r.path,"查看原图");
+  if(r.mask)html+=link("00_原始文件/"+r.mask,"对应蒙版");
+  html+='</div>';
+  if(a?.labels.length)html+='<p class="note">轨道标签</p><p>'+esc(a.labels.join(" · "))+'</p>';
+  const related=a?a.parts:r.refs;
+  if(related?.length)html+='<h3>'+(a?"依赖贴图":"关联动画")+" · "+related.length+'</h3><div class="grid" id="related"></div>';
+  $("body").innerHTML=html;
+  if(related?.length)$("related").append(...related.map(card));
+  if(!$("detail").open)$("detail").showModal();
+  $("detail").scrollTop=0;
+}
+$("query").oninput=()=>current==="鱼塘常用"&&$("query").value?selectCategory("全部素材"):draw();
+$("group").onchange=draw;
+$("type").onchange=draw;
+$("more").onclick=next;
+$("reset").onclick=()=>{$("query").value=$("type").value="";selectCategory("鱼塘常用")};
+$("close").onclick=()=>$("detail").close();
+$("detail").onclose=()=>$("body").replaceChildren();
+selectCategory(current);
+</script>
+</html>
