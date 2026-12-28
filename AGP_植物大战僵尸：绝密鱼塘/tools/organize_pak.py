@@ -17,7 +17,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 PAK = ROOT / "main.pak"
-OUT = ROOT / "植物大战僵尸素材库" / "原版解包素材"
+OUT = ROOT / "原版解包素材"
+LEGACY_OUT = ROOT / "植物大战僵尸素材库" / OUT.name
+if not OUT.exists() and LEGACY_OUT.is_dir():
+    OUT = LEGACY_OUT
 RAW = "00_原始文件"
 CATEGORIES = [
     "01_植物", "02_僵尸", "03_戴夫", "04_场景背景", "05_UI界面", "06_道具",
@@ -367,7 +370,7 @@ def guide(digest, files, records, used_by, animations):
         "浏览器展示依赖贴图，不模拟游戏运行时的装配逻辑。", "",
         "## 原始文件与复核", "",
         f"[完整目录]({RAW}/) 中的文件可按素材清单中的包内路径和 SHA256 核对。"
-        "原包和本目录仅在本机保留。请将需要的素材单独选入工程。", "",
+        "原包随仓库同步，本目录仅在本机保留。请将需要的素材单独选入工程。", "",
         f"main.pak SHA256  {digest}", "",
         "在项目目录使用安装了 Pillow 的 Python 3.13 或以上版本执行 "
         + chr(96) + "python tools/organize_pak.py --check" + chr(96) + " 可复核所有输出。", "",
@@ -391,7 +394,15 @@ def main():
     records, used_by, animations = make_catalog(files, args.check)
     write_or_check("素材清单.csv", inventory(files, records, used_by), args.check)
     write_or_check("动画索引.csv", animation_table(records, animations), args.check)
-    write_or_check("素材索引.md", guide(digest, files, records, used_by, animations), args.check)
+    index = guide(digest, files, records, used_by, animations)
+    # 旧版说明的同步策略不同，保留已生成的索引，其他内容仍逐字节核对。
+    existing = OUT / "素材索引.md"
+    if existing.is_file():
+        legacy = index.replace("原包随仓库同步，本目录仅在本机保留。".encode(),
+                               "原包和本目录仅在本机保留。".encode())
+        if existing.read_bytes() == legacy:
+            index = legacy
+    write_or_check("素材索引.md", index, args.check)
     write_or_check("浏览素材.html", browser(records), args.check)
     print("复核通过" if args.check else "整理完成", OUT)
     print(f"原始 {len(files)}，分类 {len(records)}，动画 {len(animations)}，"
