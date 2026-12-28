@@ -1,24 +1,26 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-pushd "%~dp0" || exit /b 1
+set "result=1"
+pushd "%~dp0" || goto report
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File ".\tools\shortcuts.ps1"
-if errorlevel 1 goto failed
+if not "%errorlevel%"=="0" goto finish
 if /i "%~1"=="--icons" goto done
 if not exist "godot\Godot.exe" goto engine
 if exist "godot\Godot_console.exe" goto library
 :engine
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy RemoteSigned -File ".\godot\install.ps1"
-if errorlevel 1 goto failed
+if not "%errorlevel%"=="0" goto finish
 :library
-call ".\assets_library\setup.cmd"
-if errorlevel 1 goto failed
+call ".\assets_library\setup.cmd" --no-pause
+if not "%errorlevel%"=="0" goto finish
 :done
-echo Setup complete.
+set "result=0"
+:finish
 popd
-if "%~1"=="" pause
-exit /b 0
-:failed
-echo Setup failed. Check the error above and retry.
-popd
-if "%~1"=="" pause
-exit /b 1
+:report
+if "%result%"=="0" (
+    echo Setup complete.
+) else (
+    echo Setup failed. Check the error above and retry.
+)
+"%~dp0tools\finish.cmd" %result%

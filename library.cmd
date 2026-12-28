@@ -1,12 +1,14 @@
 @echo off
-setlocal
-pushd "%~dp0assets_library" || exit /b 1
-if not exist ".venv\Scripts\python.exe" call setup.cmd || goto failed
+setlocal DisableDelayedExpansion
+set "result=1"
+pushd "%~dp0assets_library" || goto finish
+if not exist ".venv\Scripts\python.exe" (
+    call setup.cmd --no-pause
+    if errorlevel 1 goto done
+)
 .venv\Scripts\python.exe -X utf8 app\server.py
-if errorlevel 1 goto failed
+set "result=%errorlevel%"
+:done
 popd
-exit /b 0
-:failed
-popd
-pause
-exit /b 1
+:finish
+"%~dp0tools\finish.cmd" %result%

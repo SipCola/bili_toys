@@ -12,11 +12,11 @@ pushd "%~dp0" || goto directory_failed
 echo [仓库] %CD%
 echo [1/2] 正在拉取远程更新...
 git pull
-if errorlevel 1 goto pull_failed
+if not "%errorlevel%"=="0" goto pull_failed
 chcp 65001 >nul
 echo [2/2] 拉取成功，正在推送本地提交...
 git push
-if errorlevel 1 goto push_failed
+if not "%errorlevel%"=="0" goto push_failed
 echo [成功] 推送完成，仓库已同步。
 set "result=0"
 goto done
@@ -36,6 +36,6 @@ goto finish
 :done
 popd
 :finish
-if defined waitForKey pause
 chcp %originalCP% >nul
-exit /b %result%
+if not defined waitForKey exit /b %result%
+"%~dp0tools\finish.cmd" %result%

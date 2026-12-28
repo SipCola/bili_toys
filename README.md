@@ -13,13 +13,15 @@ cd bili_toys
 .\init.cmd
 ```
 
-3. 首次初始化需要联网。它会在仓库内生成快捷方式，准备 [Godot 4.8 标准版](https://github.com/godotengine/godot/releases/tag/4.8-stable)、Python 虚拟环境、媒体预览工具和 [中文 BGE 向量模型](https://huggingface.co/Xenova/bge-small-zh-v1.5)。看到 `Setup complete.` 后即可关闭窗口。
+3. 首次初始化需要联网。它会在仓库内生成快捷方式，准备 [Godot 4.8 标准版](https://github.com/godotengine/godot/releases/tag/4.8-stable)、Python 虚拟环境、媒体预览工具和 [中文 BGE 向量模型](https://huggingface.co/Xenova/bge-small-zh-v1.5)。看到 `Setup complete.` 表示初始化成功。
 
 | 根目录快捷方式 | 原始命令 | 用途 |
 | --- | --- | --- |
 | 新建项目 | `create_project.cmd` | 输入项目名，复制模板，更新 Godot 名称并重置项目记忆 |
 | 打开素材库 | `library.cmd` | 打开本机审核页面。使用期间保留命令行窗口，关闭窗口可停止服务 |
 | 同步仓库 | `sync.cmd` | 手动执行 `git pull` 和 `git push`。需要远程写入权限，拉取失败时停止 |
+
+仓库里的 `.cmd` 脚本成功后等待 3 秒自动退出，出错时保留窗口，按任意键退出。素材库和本地试玩会一直运行到服务停止。脚本互相调用时只在最外层等待一次。自动化任务可在当前进程设置 `BILI_NO_PAUSE=1` 跳过等待和按键提示，原有的 `--no-pause` 参数仍然有效。
 
 ### 让 AI 创建三个快捷方式
 

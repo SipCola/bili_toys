@@ -1,6 +1,7 @@
 @echo off
-setlocal
-pushd "%~dp0" || exit /b 1
+setlocal DisableDelayedExpansion
+set "result=1"
+pushd "%~dp0" || goto finish
 where uv.exe >nul 2>&1
 if errorlevel 1 goto pip
 if not exist ".venv\Scripts\python.exe" uv venv --python 3.13 .venv || goto failed
@@ -11,9 +12,12 @@ if not exist ".venv\Scripts\python.exe" python -m venv .venv || goto failed
 .venv\Scripts\python.exe -m pip install -r requirements.txt || goto failed
 :model
 .venv\Scripts\python.exe -X utf8 app\embeddings.py || goto failed
-popd
-exit /b 0
+set "result=0"
+goto done
 :failed
 echo Setup failed. Check Python 3.13 and the network.
+:done
 popd
-exit /b 1
+:finish
+if /i "%~1"=="--no-pause" exit /b %result%
+"%~dp0..\tools\finish.cmd" %result%
