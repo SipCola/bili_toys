@@ -8,6 +8,6 @@ if not "%result%"=="0" (
     pause 1>&2
     exit /b %result%
 )
-rem Show a 3, 2, 1 countdown in the same console without clearing earlier output.
-powershell.exe -NoLogo -NoProfile -NonInteractive -Command "foreach ($n in 3,2,1) { [Console]::Out.WriteLine($n); [Console]::Out.Flush(); Start-Sleep -Seconds 1 }"
+rem Count down in the same console without changing the code page or clearing earlier output.
+powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "%~dp0countdown.ps1"
 exit /b 0
