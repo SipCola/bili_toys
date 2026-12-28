@@ -5,10 +5,10 @@
 ## 第一次使用
 
 1. 准备 Windows 10/11 x64、[Git for Windows](https://git-scm.com/downloads/win) 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。已有 Python 3.13 并能在终端运行 `python` 的用户也可不用 uv。
-2. 在 PowerShell 中克隆仓库。打算自行推送项目时，先在 GitHub 上 Fork，再把命令中的 `SipCola` 换成自己的账号。
+2. 在 PowerShell 中克隆仓库。默认从 Gitee 同步；打算自行推送项目时，先在 Gitee 上 Fork，再把命令中的 `SipCola` 换成自己的账号。
 
 ```powershell
-git clone https://github.com/SipCola/bili_toys.git
+git clone https://gitee.com/SipCola/bili_toys.git
 cd bili_toys
 .\init.cmd
 ```
@@ -19,7 +19,18 @@ cd bili_toys
 | --- | --- | --- |
 | 新建项目 | `create_project.cmd` | 输入项目名，复制模板，更新 Godot 名称并重置项目记忆 |
 | 打开素材库 | `library.cmd` | 打开本机审核页面。使用期间保留命令行窗口，关闭窗口可停止服务 |
-| 同步仓库 | `sync.cmd` | 先拉取，成功后显示待推送的提交数，再用 `git push --progress` 显示各阶段进度。需要远程写入权限，拉取失败时停止 |
+| 同步仓库 | `sync.cmd` | 默认先从 Gitee 拉取，成功后显示待推送的提交数，再用 `git push --progress` 推送到 Gitee 并显示各阶段进度。需要 Gitee 写入权限，拉取失败时停止 |
+
+从 Gitee 克隆的仓库，`origin` 就是 Gitee 仓库。日常双击「同步仓库」只会同步 `origin`（Gitee），不会连接 GitHub。如需 GitHub 备份，可先运行 `git remote add github https://github.com/SipCola/bili_toys.git`（本机已配置），再运行 `git push github main`。
+
+如果旧克隆的 `origin` 仍指向 GitHub，可在仓库根目录运行以下命令，把日常同步改到 Gitee 并保留 GitHub 为备用远程：
+
+```powershell
+git remote rename origin github
+git remote add origin https://gitee.com/SipCola/bili_toys.git
+git fetch origin
+git branch --set-upstream-to=origin/main main
+```
 
 仓库里的 `.cmd` 脚本成功后等待 3 秒自动退出，出错时保留窗口，按任意键退出。素材库和本地试玩会一直运行到服务停止。脚本互相调用时只在最外层等待一次。自动化任务可在当前进程设置 `BILI_NO_PAUSE=1` 跳过等待和按键提示，原有的 `--no-pause` 参数仍然有效。
 
@@ -104,11 +115,11 @@ cd ".\弹跳小球"
 
 `get` 创建独立副本，记录项目使用情况，只允许写入当前项目的 `project/` 或 `promo/`，不会覆盖内容不同的同名文件。
 
-## 通过 GitHub 分享 Skill
+## 通过 Gitee 分享 Skill
 
 仓库内的 [Bili Toys Skill](skills/bili-toys/SKILL.md) 包含项目创建、文件夹导入、识别送审、检索与取用的操作说明。朋友可直接让 AI 读取这个文件，或把整个 [skills/bili-toys](skills/bili-toys) 目录复制到支持 Skill 的工具中。例如，Codex 用户可以复制到 `%USERPROFILE%\.codex\skills\bili-toys\`，再在新会话中使用 `$bili-toys`。只安装 Skill 不会安装程序，首次使用仍需克隆仓库并初始化。
 
-也可以直接分享 [GitHub Skill 链接](https://github.com/SipCola/bili_toys/blob/main/skills/bili-toys/SKILL.md)。克隆仓库后，具体项目统一通过 `agent_skill.cmd list` 和 `agent_skill.cmd get <名称>` 获取公共 Skill；本地安装的 Skill 作为工作流入口，命令输出提供仓库中的当前版本。
+也可以直接分享 [Gitee Skill 链接](https://gitee.com/SipCola/bili_toys/blob/main/skills/bili-toys/SKILL.md)。克隆仓库后，具体项目统一通过 `agent_skill.cmd list` 和 `agent_skill.cmd get <名称>` 获取公共 Skill；本地安装的 Skill 作为工作流入口，命令输出提供仓库中的当前版本。
 
 > 使用 $bili-toys，在当前工作区创建「星际快递」，搜索适合起飞的音效，列出候选给我挑。
 
@@ -116,7 +127,7 @@ cd ".\弹跳小球"
 
 - Git 跟踪脚本、规则、Skill、项目模板，以及各项目中提交的工程和宣传素材。**复制到具体项目的素材会随项目提交。**
 - 公共库的原件、预览、数据库、识别草稿、模型、虚拟环境、Godot 程序和本机快捷方式均被忽略。朋友克隆后拥有独立的空素材库。要备份个人素材库，请先关闭服务，再一起备份 `assets_library/` 下的 `assets/`、`incoming/`、`database/`、`previews/` 和 `work/`。
-- 发布前检查 `git status` 和 `git ls-files`。若使用 GitHub 的 Download ZIP，解压目录没有 Git 历史，项目提交和同步功能需使用 Git 克隆的工作区。
+- 发布前检查 `git status` 和 `git ls-files`。若使用网页的 Download ZIP（Gitee 或 GitHub），解压目录没有 Git 历史，项目提交和同步功能需使用 Git 克隆的工作区。
 
 ## 常见问题
 

@@ -5,7 +5,7 @@ description: 在 Windows 上克隆并初始化 Bili Toys，带用户新建第一
 
 # Bili Toys 快速上手
 
-首次安装时，用 `git clone https://github.com/SipCola/bili_toys.git` 克隆到用户指定的位置，按 README 准备依赖，在仓库根目录运行 `.\init.cmd`。已有仓库就复用，已初始化可跳过安装。
+首次安装时，用 `git clone https://gitee.com/SipCola/bili_toys.git` 克隆到用户指定的位置，按 README 准备依赖，在仓库根目录运行 `.\init.cmd`。已有仓库就复用，已初始化可跳过安装。
 
 带新人创建第一个项目时，检查仓库根目录的「新建项目」「同步仓库」「打开素材库」。Windows 上如果缺失或失效，直接运行 `.\init.cmd --icons`，逐一核对目标脚本、工作目录和图标路径。快捷方式仅在本机生成，不提交到 Git。
 
