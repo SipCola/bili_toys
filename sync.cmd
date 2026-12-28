@@ -15,7 +15,11 @@ git pull
 if not "%errorlevel%"=="0" goto pull_failed
 chcp 65001 >nul
 echo [2/2] 拉取成功，正在推送本地提交...
-git push
+for /f %%N in ('git rev-list --count "@{upstream}..HEAD" 2^>nul') do (
+    echo [进度] 待推送的提交数：%%N
+    if not "%%N"=="0" echo [提示] 百分比表示当前步骤的进度，请等候最终的同步结果。
+)
+git push --progress
 if not "%errorlevel%"=="0" goto push_failed
 echo [成功] 推送完成，仓库已同步。
 set "result=0"
