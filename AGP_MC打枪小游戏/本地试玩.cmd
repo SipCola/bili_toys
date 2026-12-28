@@ -1,4 +1,9 @@
 @echo off
-cd /d "%~dp0"
+setlocal DisableDelayedExpansion
+set "result=1"
+pushd "%~dp0" || goto finish
 python -X utf8 preview_toy.py
-if errorlevel 1 pause
+set "result=%errorlevel%"
+popd
+:finish
+"%~dp0..\tools\finish.cmd" %result%
